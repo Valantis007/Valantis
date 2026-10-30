@@ -150,9 +150,18 @@ test('με COMPANY_WHATSAPP: footer, «Επικοινωνία», σελίδα κ
   assert.match(privacy.text, /Επικοινωνία μέσω WhatsApp \(προαιρετική\)/);
   assert.match(privacy.text, /είναι προαιρετική και την επιλέγετε εσείς/);
   assert.match(privacy.text, /WhatsApp Ireland Limited \(όμιλος Meta\)/);
-  assert.match(privacy.text, /Εκτέλεση σύμβασης \(άρθ\. 6 παρ\. 1β\) για μηνύματα σχετικά με την κράτησή σας/);
-  assert.match((await agent.get('/en/privacy')).text, /Contact via WhatsApp \(optional\)[\s\S]*is optional and is your choice[\s\S]*WhatsApp Ireland Limited \(Meta group\)/);
-  assert.match((await agent.get('/es/privacy')).text, /Comunicación por WhatsApp \(opcional\)[\s\S]*es opcional y la elige usted[\s\S]*WhatsApp Ireland Limited \(grupo Meta\)/);
+  // Νομική βάση: σύμβαση για ό,τι μας στέλνει ο πελάτης· έννομο συμφέρον (με δικαίωμα εναντίωσης) για
+  // τα μηνύματα που στέλνει το γραφείο (ΓΚΠΔ άρθ. 13 παρ. 1γ, 21).
+  assert.match(privacy.text, /Μηνύματα που μας στέλνετε εσείς για την κράτησή σας: εκτέλεση σύμβασης \(άρθ\. 6 παρ\. 1β\)/);
+  assert.match(privacy.text, /Μηνύματα που σας στέλνουμε εμείς: έννομο συμφέρον \(άρθ\. 6 παρ\. 1στ\): γρήγορη ενημέρωση για την κράτησή σας — μπορείτε να αντιταχθείτε/);
+  const enPrivacy = (await agent.get('/en/privacy')).text;
+  assert.match(enPrivacy, /Contact via WhatsApp \(optional\)[\s\S]*is optional and is your choice[\s\S]*WhatsApp Ireland Limited \(Meta group\)/);
+  assert.match(enPrivacy, /Messages you send us about your booking: performance of a contract \(Art\. 6\(1\)\(b\)\)/);
+  assert.match(enPrivacy, /Messages we send you: legitimate interest \(Art\. 6\(1\)\(f\)\): quick updates about your booking — you can object/);
+  const esPrivacy = (await agent.get('/es/privacy')).text;
+  assert.match(esPrivacy, /Comunicación por WhatsApp \(opcional\)[\s\S]*es opcional y la elige usted[\s\S]*WhatsApp Ireland Limited \(grupo Meta\)/);
+  assert.match(esPrivacy, /Mensajes que nos envía usted sobre su reserva: ejecución de un contrato \(art\. 6\.1\.b\)/);
+  assert.match(esPrivacy, /Mensajes que le enviamos nosotros: interés legítimo \(art\. 6\.1\.f\): información rápida sobre su reserva — puede oponerse/);
 
   // Διαχείριση: χωρίς στρογγυλό κουμπί και χωρίς σύνδεσμο στο footer.
   const aa = await adminAgent(db, app);

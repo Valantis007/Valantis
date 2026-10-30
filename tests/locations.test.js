@@ -368,7 +368,7 @@ for (const locale of ['en', 'es']) {
     assert.match(noAddress.res.text, locale === 'en' ? /Please enter the delivery address \(hotel, street, area\)\./ : /Indique la dirección de entrega \(hotel, calle, zona\)\./);
     check(noAddress.res.text, 'address error');
     const noReturn = await book(app, { prefix: `/${locale}`, params: { ...params, pickup_address: HOTEL_A }, driver: LATIN_DRIVER });
-    assert.match(noReturn.res.text, locale === 'en' ? /Please enter the address where we will collect the car\./ : /Indique la dirección donde recogeremos el coche\./);
+    assert.match(noReturn.res.text, locale === 'en' ? /Please enter the address where we will collect the car\./ : /Indique la dirección donde retiraremos el coche\./);
     check(noReturn.res.text, 'return address error');
     assert.deepEqual(checks.filter(([, leaks]) => leaks.length), []);
   });

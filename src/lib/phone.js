@@ -9,8 +9,15 @@
 //  - Αλλιώς θεωρείται ότι γράφτηκε ήδη με κωδικό χώρας χωρίς το «+» (π.χ. 447700900123).
 // Αποτέλεσμα: 8 έως 15 ψηφία (όριο του διεθνούς προτύπου E.164), αλλιώς null.
 
+// «+44 (0)7700 900123»: το «(0)» μετά τον κωδικό χώρας δεν καλείται από το εξωτερικό.
+function cleanText(raw) {
+  return String(raw === undefined || raw === null ? '' : raw)
+    .trim()
+    .replace(/^((?:\+|00)\s*\d{1,3})[\s.-]*\(0\)/, '$1 ');
+}
+
 function internationalDigits(raw) {
-  const text = String(raw === undefined || raw === null ? '' : raw).trim();
+  const text = cleanText(raw);
   if (!text) return null;
   const plus = /^\+/.test(text);
   let digits = text.replace(/\D/g, '');
@@ -24,4 +31,19 @@ function internationalDigits(raw) {
   return digits;
 }
 
-module.exports = { internationalDigits };
+/**
+ * Τηλέφωνο ΠΕΛΑΤΗ για το WhatsApp: μόνο όταν η χώρα είναι βέβαιη, για να μην ανοίξει συνομιλία με
+ * άλλον άνθρωπο (π.χ. «347 123 4567» δεν είναι +34…, «(212) 555-0123» δεν είναι +30 212…):
+ *  - «+…» ή «00…» (με κωδικό χώρας· το «(0)» μετά τον κωδικό αφαιρείται),
+ *  - ελληνικό κινητό 69XXXXXXXX (10 ψηφία, με ή χωρίς κενά).
+ * Αλλιώς null (η διαχείριση εξηγεί ότι λείπει ο κωδικός χώρας).
+ */
+function customerDigits(raw) {
+  const text = cleanText(raw);
+  if (!text) return null;
+  if (/^(\+|00)/.test(text)) return internationalDigits(text);
+  if (/^69\d{8}$/.test(text.replace(/[\s.-]/g, ''))) return internationalDigits(text);
+  return null;
+}
+
+module.exports = { internationalDigits, customerDigits };

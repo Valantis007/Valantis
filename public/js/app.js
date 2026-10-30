@@ -76,6 +76,9 @@
           });
           // Το ίδιο σύνολο και στην κάτω μπάρα του κινητού.
           document.querySelectorAll('[data-bar-total]').forEach(function (el) { el.textContent = data.total; });
+          // Το σύνολο που βλέπει ο πελάτης: ο server ελέγχει ότι είναι αυτό που θα χρεωθεί.
+          var expected = bookingForm.querySelector('[data-expected-total]');
+          if (expected && typeof data.totalCents === 'number') expected.value = String(data.totalCents);
           // Η απαλλαγή της βασικής κάλυψης (CDW) δεν αλλάζει· με την FDW εμφανίζεται η σημείωση «0 €».
           var fdwRow = document.querySelector('[data-q-row="fdw"]');
           if (fdwRow) fdwRow.classList.toggle('hidden', !data.hasWaiver);
@@ -91,6 +94,13 @@
 
     bookingForm.querySelectorAll('[data-extra]').forEach(function (el) {
       el.addEventListener('change', refreshQuote);
+    });
+    // Με το «Πίσω» (ή την ανανέωση) ο browser επαναφέρει τις επιλογές της φόρμας (π.χ. την FDW), ενώ η
+    // τιμή στη σελίδα είναι της αρχικής φόρτωσης: υπολογίζεται ξανά (σύνολο, κάτω μπάρα, σημείωση FDW).
+    window.addEventListener('pageshow', function () {
+      refreshQuote();
+      syncChild();
+      syncAddress();
     });
 
     // Το κουμπί γράφει ΠΑΝΤΑ «Κράτηση με υποχρέωση πληρωμής» (νόμος, σε κάθε γλώσσα)· αλλάζει μόνο η σημείωση.
@@ -148,6 +158,19 @@
   var body = document.body;
   var visible = [];
   var typing = false;
+
+  // Ο χώρος που αφήνει η σελίδα για τη μπάρα (padding, κουμπί WhatsApp από πάνω της, εστίαση του
+  // πληκτρολογίου) = το πραγματικό ύψος της· με δύο γραμμές ή μεγάλα γράμματα είναι πάνω από τα 68px του CSS.
+  function measure() {
+    var h = bar.offsetHeight;
+    [document.documentElement, body].forEach(function (el) {
+      if (h > 0) el.style.setProperty('--bottom-bar-h', h + 'px');
+      else el.style.removeProperty('--bottom-bar-h');
+    });
+  }
+  measure();
+  if (window.ResizeObserver) new ResizeObserver(measure).observe(bar);
+  else window.addEventListener('resize', measure);
 
   function update() {
     body.classList.toggle('bottom-bar-off', typing || visible.length > 0);
@@ -225,6 +248,9 @@
   if (!kind || !notes.length) return;
   function update() {
     notes.forEach(function (el) { el.hidden = el.getAttribute('data-kind-only') !== kind.value; });
+    // Π.χ. «Κωδικός κράτησης (αν υπάρχει)» ↔ «Κωδικός κράτησης *» (υποχρεωτικός για αίτημα αλλαγής).
+    document.querySelectorAll('[data-kind-except]').forEach(function (el) { el.hidden = el.getAttribute('data-kind-except') === kind.value; });
+    document.querySelectorAll('[data-required-for]').forEach(function (el) { el.required = el.getAttribute('data-required-for') === kind.value; });
   }
   kind.addEventListener('change', update);
   update();

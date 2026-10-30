@@ -58,6 +58,7 @@
     <tbody>
       <tr><td>Missing fuel</td><td><%= format.money(t.fuelPerLitreCents) %> / litre + refuelling fee <%= format.money(t.refuelFeeCents) %></td></tr>
       <tr><td>Late return of more than <%= r.graceMinutes %> minutes</td><td>An extra day at the daily rate of the booking</td></tr>
+      <tr><td>Extra kilometres (for cars with a mileage limit)</td><td><% if (t.extraKmCents) { %><%= format.money(t.extraKmCents) %> per km<% } else { %>No charge<% } %></td></tr>
       <tr><td>Special cleaning (smoking, sand, pets)</td><td><%= format.money(t.cleaningFeeCents) %></td></tr>
       <tr><td>Fines / tolls</td><td>The exact amount, with a copy of the notice, + administration fee <%= format.money(t.finesAdminFeeCents) %></td></tr>
       <tr><td>Lost key</td><td><%= format.money(t.lostKeyFeeCents) %></td></tr>

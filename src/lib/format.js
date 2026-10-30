@@ -163,6 +163,12 @@ function label(group, key) {
   return (labels[group] && labels[group][key]) || key;
 }
 
+// Χρέωση ανά επιπλέον χιλιόμετρο (EXTRA_KM_FEE), μορφοποιημένη· null όταν δεν υπάρχει χρέωση.
+function extraKmFee(intl) {
+  const cents = require('../config').tariff.extraKmCents;
+  return cents > 0 ? money(cents, intl) : null;
+}
+
 /**
  * Το ίδιο API για μια γλώσσα: ποσά (π.χ. «€75.00» στα αγγλικά) και μεταφρασμένες ετικέτες.
  * Οι ημερομηνίες μένουν ηη/μμ/εεεε σε όλες τις γλώσσες.
@@ -183,8 +189,12 @@ function forLocale(locale = 'el') {
     label: (group, key) => i18n.t(locale, label(group, key)),
     // Χιλιόμετρα αυτοκινήτου ή κράτησης: «Απεριόριστα χιλιόμετρα» / «Όριο: 200 χλμ. ανά ημέρα».
     mileage: (row) => mileage.label(row, (v, p) => i18n.t(locale, v, p), intl),
+    // Για αυτοκίνητο (πριν την κράτηση): με όριο, και η χρέωση ανά επιπλέον χλμ. (EXTRA_KM_FEE).
+    mileageWithFee: (row) => mileage.label(row, (v, p) => i18n.t(locale, v, p), intl, { fee: extraKmFee(intl) }),
     // Μέσα σε πρόταση: «απεριόριστα χιλιόμετρα» / «έως 200 χλμ. ανά ημέρα».
     mileageInline: (row) => mileage.inline(row, (v, p) => i18n.t(locale, v, p), intl),
+    mileageInlineWithFee: (row) => mileage.inline(row, (v, p) => i18n.t(locale, v, p), intl, { fee: extraKmFee(intl) }),
+    hasMileageLimit: (row) => mileage.hasLimit(row),
   };
   return localized[locale];
 }

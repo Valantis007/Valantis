@@ -44,7 +44,7 @@ module.exports = {
       'La Exención total por daños (FDW) no es un producto de seguro: es una renuncia contractual de la empresa a reclamar por los daños del vehículo.',
     'Εξαιρέσεις και για τις δύο καλύψεις: <a href="{url}" target="_blank">όροι ενοικίασης, §7</a> (π.χ. ζημιές από δόλο ή βαριά αμέλεια, οδήγηση υπό την επίδραση αλκοόλ ή ουσιών).':
       'Exclusiones para ambas coberturas: <a href="{url}" target="_blank">condiciones de alquiler, §7</a> (p. ej., daños causados con dolo o negligencia grave, conducción bajo los efectos del alcohol o de drogas).',
-    'Σύνοψη & ολοκλήρωση': 'Resumen y finalizar',
+    'Σύνοψη & ολοκλήρωση': 'Resumen y finalización',
     'Βασική κάλυψη ζημιών (CDW) — απαλλαγή {amount}': 'Cobertura básica de daños (CDW): franquicia de {amount}',
     'Μηδενική συμμετοχή με την Πλήρη Απαλλαγή (FDW): +{price}/ημέρα': 'Franquicia cero con la Exención total por daños (FDW): +{price}/día',
     'Μηδενική συμμετοχή με την Πλήρη Απαλλαγή (FDW): +{price} ανά ενοικίαση': 'Franquicia cero con la Exención total por daños (FDW): +{price} por alquiler',

@@ -27,6 +27,9 @@
     <% ['pickup_location','return_location','pickup_date','pickup_time','return_date','return_time'].forEach(function (k) { %>
       <input type="hidden" name="<%= k %>" value="<%= search.values[k] %>">
     <% }) %>
+    <%# Το σύνολο που βλέπει ο πελάτης (το ενημερώνει το public/js/app.js μαζί με την τιμή). Αν διαφέρει από
+        το σύνολο που υπολογίζει ο server, η κράτηση δεν γίνεται: η φόρμα ξαναεμφανίζεται με το σωστό σύνολο. %>
+    <input type="hidden" name="expected_total_cents" value="<%= quote.totalCents %>" data-expected-total>
 
     <div class="stack">
       <% if (needPickupAddress || needReturnAddress) { %>
@@ -124,7 +127,7 @@
           <div class="field"><label for="first_name"><%= t('Όνομα *') %></label><input id="first_name" name="first_name" value="<%= d.first_name || '' %>" required autocomplete="given-name"><%- err('first_name') %></div>
           <div class="field"><label for="last_name"><%= t('Επώνυμο *') %></label><input id="last_name" name="last_name" value="<%= d.last_name || '' %>" required autocomplete="family-name"><%- err('last_name') %></div>
           <div class="field"><label for="email">Email *</label><input id="email" name="email" type="email" value="<%= d.email || '' %>" required autocomplete="email"><%- err('email') %></div>
-          <div class="field"><label for="phone"><%= t('Κινητό τηλέφωνο *') %></label><input id="phone" name="phone" type="tel" value="<%= d.phone || '' %>" required autocomplete="tel" placeholder="+30 69..."><%- err('phone') %></div>
+          <div class="field"><label for="phone"><%= t('Κινητό τηλέφωνο *') %></label><input id="phone" name="phone" type="tel" value="<%= d.phone || '' %>" required autocomplete="tel" placeholder="+30 69..." aria-describedby="phone-hint"><span class="hint" id="phone-hint"><%= t('Με κωδικό χώρας για ξένα τηλέφωνα (π.χ. +44).') %></span><%- err('phone') %></div>
           <div class="field"><label for="birth_date"><%= t('Ημερομηνία γέννησης *') %></label><input id="birth_date" name="birth_date" type="date" data-dmy="<%= t('ΗΗ/ΜΜ/ΕΕΕΕ') %>" data-dmy-invalid="<%= t('Μη έγκυρη ημερομηνία') %>" value="<%= d.birth_date || '' %>" required autocomplete="bday"><span class="hint"><%= t('Ελάχιστη ηλικία για αυτό το αυτοκίνητο: {age}', { age: car.min_driver_age }) %></span><%- err('birth_date') %></div>
         </div>
         <h3 class="h4"><%= t('Δίπλωμα οδήγησης') %></h3>

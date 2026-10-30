@@ -160,7 +160,7 @@ for (const locale of ['en', 'es']) {
     const agent = h.agent(app);
     const page = await agent.get(form);
     assert.match(page.text, locale === 'en' ? /Damage cover[\s\S]*Basic cover \(included\)[\s\S]*Full Damage Waiver \(FDW\)/ : /Cobertura de daños[\s\S]*Cobertura básica \(incluida\)[\s\S]*Exención total por daños \(FDW\)/);
-    assert.match(page.text, locale === 'en' ? /Summary &amp; finish/ : /Resumen y finalizar/);
+    assert.match(page.text, locale === 'en' ? /Summary &amp; finish/ : /Resumen y finalización/);
     assert.match(page.text, new RegExp(`href="/${locale}/terms#damage"`));
     // Φόρμα που ξαναεμφανίζεται με επιλεγμένη την FDW (σφάλμα επικύρωσης), και με τη βασική.
     for (const value of ['1', '0']) {

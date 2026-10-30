@@ -26,13 +26,13 @@ module.exports = {
   },
   es: {
     'Διεύθυνση παράδοσης (ξενοδοχείο, οδός, περιοχή) *': 'Dirección de entrega (hotel, calle, zona) *',
-    'Διεύθυνση από όπου θα παραλάβουμε το αυτοκίνητο *': 'Dirección donde recogeremos el coche *',
+    'Διεύθυνση από όπου θα παραλάβουμε το αυτοκίνητο *': 'Dirección donde retiraremos el coche *',
     'Εντός πόλης': 'Dentro de la ciudad',
-    'Θα παραλάβουμε το αυτοκίνητο από την ίδια διεύθυνση': 'Recogeremos el coche en la misma dirección',
+    'Θα παραλάβουμε το αυτοκίνητο από την ίδια διεύθυνση': 'Retiraremos el coche en la misma dirección',
     'Συμπληρώστε τη διεύθυνση παράδοσης (ξενοδοχείο, οδός, περιοχή).': 'Indique la dirección de entrega (hotel, calle, zona).',
-    'Συμπληρώστε τη διεύθυνση από όπου θα παραλάβουμε το αυτοκίνητο.': 'Indique la dirección donde recogeremos el coche.',
+    'Συμπληρώστε τη διεύθυνση από όπου θα παραλάβουμε το αυτοκίνητο.': 'Indique la dirección donde retiraremos el coche.',
     'Διεύθυνση παράδοσης: {address}': 'Dirección de entrega: {address}',
-    'Θα παραλάβουμε το αυτοκίνητο από: {address}': 'Recogeremos el coche en: {address}',
+    'Θα παραλάβουμε το αυτοκίνητο από: {address}': 'Retiraremos el coche en: {address}',
     'Η κράτησή σας είναι επιβεβαιωμένη. Θα σας φέρουμε το αυτοκίνητο στις <strong>{date}</strong> στη διεύθυνση «{address}».':
       'Su reserva está confirmada. Le llevaremos el coche el <strong>{date}</strong> a la dirección «{address}».',
     'Πώς θα μας βρείτε': 'Cómo encontrarnos',

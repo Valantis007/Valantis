@@ -55,6 +55,7 @@
     <tbody>
       <tr><td>Καύσιμο που λείπει</td><td><%= format.money(t.fuelPerLitreCents) %> / λίτρο + τέλος ανεφοδιασμού <%= format.money(t.refuelFeeCents) %></td></tr>
       <tr><td>Καθυστέρηση επιστροφής πάνω από <%= r.graceMinutes %> λεπτά</td><td>Επιπλέον ημέρα με την ημερήσια τιμή της κράτησης</td></tr>
+      <tr><td>Επιπλέον χιλιόμετρα (για αυτοκίνητα με όριο χιλιομέτρων)</td><td><% if (t.extraKmCents) { %><%= format.money(t.extraKmCents) %> ανά χλμ.<% } else { %>Χωρίς χρέωση<% } %></td></tr>
       <tr><td>Ειδικός καθαρισμός (κάπνισμα, άμμος, κατοικίδια)</td><td><%= format.money(t.cleaningFeeCents) %></td></tr>
       <tr><td>Πρόστιμα / διόδια</td><td>Το ακριβές ποσό, με αντίγραφο της πράξης, + τέλος διαχείρισης <%= format.money(t.finesAdminFeeCents) %></td></tr>
       <tr><td>Απώλεια κλειδιού</td><td><%= format.money(t.lostKeyFeeCents) %></td></tr>

@@ -16,7 +16,7 @@
       <tr><td>Security deposit, damage, fraud prevention, evidence in payment disputes</td><td>Card type and last 4 digits, authorisation code, vehicle condition reports and photographs of the car, correspondence</td><td>Legitimate interest (Art. 6(1)(f)): protecting our fleet and defending legal claims</td><td>Until the security deposit is settled and the related claims become time-barred</td></tr>
       <tr><td>Customer account</td><td>Email, password (encrypted), name, telephone</td><td>Performance of a contract (Art. 6(1)(b))</td><td>Until the account is deleted</td></tr>
       <tr><td>Replying to messages and complaints</td><td>Name, email, telephone, message</td><td>Legitimate interest / pre-contractual measures</td><td><%= config.retention.messagesMonths %> months</td></tr>
-      <% if (company.whatsapp) { %><tr><td>Contact via WhatsApp (optional)</td><td>Telephone number, WhatsApp profile name, content of the messages</td><td>Performance of a contract (Art. 6(1)(b)) for messages about your booking; for other questions, legitimate interest / pre-contractual measures</td><td><%= config.retention.messagesMonths %> months (we delete older chats)</td></tr><% } %>
+      <% if (company.whatsapp) { %><tr><td>Contact via WhatsApp (optional)</td><td>Telephone number, WhatsApp profile name, content of the messages</td><td>Messages you send us about your booking: performance of a contract (Art. 6(1)(b)); for other questions, legitimate interest / pre-contractual measures. Messages we send you: legitimate interest (Art. 6(1)(f)): quick updates about your booking — you can object</td><td><%= config.retention.messagesMonths %> months (we delete older chats)</td></tr><% } %>
     </tbody>
   </table>
   </div>

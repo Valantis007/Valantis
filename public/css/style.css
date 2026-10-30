@@ -561,9 +561,17 @@ figure.car-hero { margin: 0; }
     --bottom-bar-space: var(--bottom-bar-h);
   }
   body.has-bottom-bar.bottom-bar-off { --bottom-bar-space: 0px; }
+  /* Η εστίαση του πληκτρολογίου (Tab) δεν «κρύβεται» πίσω από τη μπάρα (WCAG 2.4.11): ο browser κρατά το
+     στοιχείο πάνω από αυτήν. Οι μεταβλητές ορίζονται εδώ, στο <html>, για το scroll-padding· το ύψος
+     της μπάρας το ενημερώνει το public/js/app.js (μπορεί να είναι πάνω από 68px, π.χ. με μεγάλα γράμματα). */
+  html:has(> body.has-bottom-bar) {
+    --bottom-bar-h: 68px;
+    scroll-padding-bottom: calc(var(--bottom-bar-h) + 12px + env(safe-area-inset-bottom, 0px));
+  }
+  html:has(> body.has-bottom-bar.bottom-bar-off) { scroll-padding-bottom: 12px; }
   .has-bottom-bar .bottom-bar {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; min-height: var(--bottom-bar-h);
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; min-height: 68px;
     padding: 8px max(16px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
     background: var(--card); border-top: 1px solid var(--border); box-shadow: 0 -6px 18px rgba(15, 39, 66, 0.12);
     transition: transform 0.2s ease, visibility 0.2s;
@@ -605,6 +613,13 @@ figure.car-hero { margin: 0; }
   /* Χώρος στο τέλος της σελίδας, ώστε το κουμπί να μην κρύβει το κάτω μέρος του footer. */
   body.has-wa-float { padding-bottom: calc(52px + 24px + env(safe-area-inset-bottom, 0px)); }
   body.has-wa-float.has-bottom-bar { padding-bottom: calc(var(--bottom-bar-h, 68px) + 12px + 52px + 16px + env(safe-area-inset-bottom, 0px)); }
+  /* Η εστίαση του πληκτρολογίου δεν κρύβεται ούτε πίσω από το κουμπί (WCAG 2.4.11). */
+  html:has(> body.has-wa-float) { scroll-padding-bottom: calc(52px + 24px + env(safe-area-inset-bottom, 0px)); }
+  html:has(> body.has-wa-float.has-bottom-bar) { scroll-padding-bottom: calc(var(--bottom-bar-h, 68px) + 12px + 52px + 16px + env(safe-area-inset-bottom, 0px)); }
+  html:has(> body.has-wa-float.has-bottom-bar.bottom-bar-off) { scroll-padding-bottom: calc(52px + 24px + env(safe-area-inset-bottom, 0px)); }
+  html:has(> body.has-wa-float.wa-float-off) { scroll-padding-bottom: 12px; }
+  html:has(> body.has-wa-float.wa-float-off.has-bottom-bar) { scroll-padding-bottom: calc(var(--bottom-bar-h, 68px) + 12px + env(safe-area-inset-bottom, 0px)); }
+  html:has(> body.has-wa-float.wa-float-off.has-bottom-bar.bottom-bar-off) { scroll-padding-bottom: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .wa-float { transition: none !important; } }
 @media print { .wa-float { display: none !important; } body.has-wa-float, body.has-wa-float.has-bottom-bar { padding-bottom: 0; } }

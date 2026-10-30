@@ -234,7 +234,18 @@ function getEvents(db, bookingId) {
  * Δημιουργεί κράτηση. Ο έλεγχος διαθεσιμότητας και η εγγραφή γίνονται
  * στην ίδια συναλλαγή, ώστε να μην μπορεί να γίνει διπλοκράτηση.
  */
-function createBooking(db, { car, search, extras, driver, userId = null, locale = 'el', nowMs = Date.now() }) {
+// Το σύνολο που είδε ο πελάτης διαφέρει από αυτό που υπολογίζεται τώρα (π.χ. «Πίσω» του browser με
+// επιλεγμένη την FDW αλλά το βασικό σύνολο στην οθόνη, υποβολή χωρίς JavaScript ή πριν ενημερωθεί η τιμή).
+const TOTAL_CHANGED = 'Το σύνολο άλλαξε· ελέγξτε το νέο ποσό πριν την κράτηση.';
+
+/** Το σύνολο που εμφανιζόταν στη φόρμα (expected_total_cents), ή null αν δεν στάλθηκε. */
+function expectedTotal(input) {
+  const raw = input ? input.expected_total_cents : undefined;
+  if (raw === undefined || raw === null || raw === '') return null;
+  return /^\d{1,9}$/.test(String(raw)) ? Number(raw) : -1;
+}
+
+function createBooking(db, { car, search, extras, driver, userId = null, locale = 'el', nowMs = Date.now(), expectedTotalCents = null }) {
   return transaction(db, () => {
     const freshCar = db.prepare('SELECT * FROM cars WHERE id = ? AND active = 1').get(car.id);
     if (!freshCar) throw new BookingError('Το αυτοκίνητο δεν είναι πλέον διαθέσιμο.', 'unavailable');
@@ -245,6 +256,8 @@ function createBooking(db, { car, search, extras, driver, userId = null, locale 
       );
     }
     const quote = quoteFor(db, { car: freshCar, search, extras });
+    // Ο πελάτης δεσμεύεται μόνο για το ποσό που είδε (Οδηγία 2011/83/ΕΕ άρθ. 6 και 8 παρ. 2).
+    if (expectedTotalCents !== null && expectedTotalCents !== quote.totalCents) throw new BookingError(TOTAL_CHANGED, 'total_changed');
     const isCard = driver.payment_method === 'card';
     const reference = generateReference(db);
     const holdExpiresAt = isCard ? nowMs + config.rules.paymentHoldMinutes * 60 * 1000 : null;
@@ -431,6 +444,8 @@ module.exports = {
   activeExtras,
   damageWaiver,
   quoteFor,
+  TOTAL_CHANGED,
+  expectedTotal,
   validateDriver,
   isValidGreekVat,
   createBooking,

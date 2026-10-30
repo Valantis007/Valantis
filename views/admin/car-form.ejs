@@ -39,6 +39,8 @@
           <span class="hint">Επιλέξτε «Απεριόριστα» ή «Όριο», ώστε οι ξένοι πελάτες να το βλέπουν στη γλώσσα τους.</span>
         <% } %>
         <span class="hint">Οι πελάτες το βλέπουν στη γλώσσα τους (π.χ. «Limit: 200 km per day»). Αλλαγές ισχύουν για νέες κρατήσεις.</span>
+        <%# Με όριο, ο πελάτης πρέπει να ξέρει πριν την κράτηση τι κοστίζει κάθε επιπλέον χλμ. (EXTRA_KM_FEE). %>
+        <span class="hint">Με όριο: ορίστε και τη χρέωση ανά επιπλέον χλμ. (<code>EXTRA_KM_FEE</code> στις ρυθμίσεις του server / στο αρχείο <code>.env</code>). Τώρα: <strong><%= config.tariff.extraKmCents ? `${format.money(config.tariff.extraKmCents)} ανά επιπλέον χλμ.` : 'χωρίς χρέωση για επιπλέον χιλιόμετρα' %></strong> — έτσι το βλέπει ο πελάτης πριν την κράτηση και στους όρους.</span>
         <% if (e.mileage_limit_km) { %><span class="error"><%= e.mileage_limit_km %></span><% } %>
       </fieldset>
       <div class="field"><label for="description">Περιγραφή</label><textarea id="description" name="description" rows="3"><%= v.description || '' %></textarea></div>

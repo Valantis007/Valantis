@@ -13,7 +13,7 @@
         <% if (car.description) { %><p><%= tf(car, 'description') %></p><% } %>
         <h2 class="h4"><%= t('Περιλαμβάνονται στην τιμή') %></h2>
         <ul class="checklist">
-          <li><%= format.mileage(car) %></li>
+          <li><%= format.mileageWithFee(car) %></li>
           <li><%= t('Υποχρεωτική ασφάλιση αστικής ευθύνης (έναντι τρίτων)') %></li>
           <li><%= t('Βασική κάλυψη ζημιών (CDW) — απαλλαγή {amount}', { amount: format.money(car.excess_cents ?? car.deposit_cents) }) %>
             <%# Η FDW είναι προαιρετική (με χρέωση): γραμμή κάτω από τη βασική κάλυψη, όχι στα «Περιλαμβάνονται». %>

@@ -12,7 +12,7 @@ const config = require('../config');
 const i18n = require('./i18n');
 const format = require('./format');
 const company = require('./company');
-const { internationalDigits } = require('./phone');
+const { internationalDigits, customerDigits } = require('./phone');
 
 const GENERAL_TEXT = 'Γεια σας, έχω μια ερώτηση.';
 const BOOKING_TEXT = 'Γεια σας, έχω μια ερώτηση για την κράτηση {ref}.';
@@ -71,10 +71,11 @@ const CUSTOMER_TEMPLATES = [
 
 /**
  * Σύνδεσμοι «WhatsApp στον πελάτη» για μια κράτηση. { phone, links: [{ code, label, text, url }] }
- * ή { phone: null } αν το τηλέφωνο λείπει ή δεν έχει κωδικό χώρας.
+ * ή { phone: null } αν το τηλέφωνο λείπει ή δεν έχει κωδικό χώρας (src/lib/phone.js → customerDigits).
  */
 function customerLinks(booking) {
-  const phone = internationalDigits(booking.phone);
+  // Μόνο αριθμός με βέβαιη χώρα (+…, 00… ή ελληνικό κινητό 69…): αλλιώς η συνομιλία θα άνοιγε με άλλον.
+  const phone = customerDigits(booking.phone);
   if (!phone) return { phone: null, links: [] };
   const locale = i18n.isLocale(booking.locale) ? booking.locale : i18n.DEFAULT_LOCALE;
   const fmt = format.forLocale(locale);

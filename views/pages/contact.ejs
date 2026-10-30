@@ -49,8 +49,10 @@
         </select>
       </div>
       <div class="field">
-        <label for="booking_reference"><%= t('Κωδικός κράτησης (αν υπάρχει)') %></label>
-        <input id="booking_reference" name="booking_reference" value="<%= values.booking_reference || '' %>" maxlength="8" class="uppercase" autocomplete="off">
+        <%# Υποχρεωτικός μόνο για «Αίτημα αλλαγής κράτησης» (χωρίς JavaScript: όταν η σελίδα άνοιξε με αυτό το είδος). %>
+        <% const refRequired = values.kind === 'change_request'; %>
+        <label for="booking_reference"><span data-kind-only="change_request" <%= refRequired ? '' : 'hidden' %>><%= t('Κωδικός κράτησης') %> *</span><span data-kind-except="change_request" <%= refRequired ? 'hidden' : '' %>><%= t('Κωδικός κράτησης (αν υπάρχει)') %></span></label>
+        <input id="booking_reference" name="booking_reference" value="<%= values.booking_reference || '' %>" maxlength="8" class="uppercase" autocomplete="off" data-required-for="change_request" <%= refRequired ? 'required' : '' %>>
         <% if (errors.booking_reference) { %><span class="error"><%= t(errors.booking_reference) %></span><% } %>
       </div>
     </div>

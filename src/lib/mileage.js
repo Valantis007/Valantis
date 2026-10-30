@@ -10,6 +10,12 @@
 const UNLIMITED = 'Απεριόριστα χιλιόμετρα';
 const LIMIT = 'Όριο: {km} χλμ. ανά ημέρα';
 const LIMIT_INLINE = 'έως {km} χλμ. ανά ημέρα';
+// Με τη χρέωση πέραν του ορίου (EXTRA_KM_FEE): εκεί όπου ο πελάτης αποφασίζει (αποτελέσματα, σελίδα
+// αυτοκινήτου, ενημέρωση πριν την κράτηση) — Οδηγία 2011/83/ΕΕ άρθ. 6 παρ. 1ε.
+const LIMIT_FEE = 'Όριο: {km} χλμ. ανά ημέρα· κάθε επιπλέον χλμ. {price}';
+const LIMIT_FREE = 'Όριο: {km} χλμ. ανά ημέρα· χωρίς χρέωση για επιπλέον χιλιόμετρα';
+const LIMIT_INLINE_FEE = 'έως {km} χλμ. ανά ημέρα· κάθε επιπλέον χλμ. {price}';
+const LIMIT_INLINE_FREE = 'έως {km} χλμ. ανά ημέρα· χωρίς χρέωση για επιπλέον χιλιόμετρα';
 const MAX_LIMIT_KM = 10000;
 
 function normalize(text) {
@@ -71,18 +77,49 @@ function number(km, intl) {
   return new Intl.NumberFormat(intl).format(km);
 }
 
-/** Ετικέτα, π.χ. «Απεριόριστα χιλιόμετρα» / «Όριο: 200 χλμ. ανά ημέρα» (t: μετάφραση της γλώσσας). */
-function label(row, t, intl = 'el-GR') {
+// Με όριο και { fee: '0,25 €' | null }: και η χρέωση ανά επιπλέον χλμ. (null = χωρίς χρέωση).
+function limitText(km, t, intl, fee, plain, withFee, free) {
+  const params = { km: number(km, intl) };
+  if (fee === undefined) return t(plain, params);
+  return fee ? t(withFee, { ...params, price: fee }) : t(free, params);
+}
+
+/**
+ * Ετικέτα, π.χ. «Απεριόριστα χιλιόμετρα» / «Όριο: 200 χλμ. ανά ημέρα» (t: μετάφραση της γλώσσας).
+ * Με opts.fee (ποσό ήδη μορφοποιημένο ή null): «… · κάθε επιπλέον χλμ. 0,25 €».
+ */
+function label(row, t, intl = 'el-GR', opts = {}) {
   const m = of(row);
-  if (m.limitKm) return t(LIMIT, { km: number(m.limitKm, intl) });
+  if (m.limitKm) return limitText(m.limitKm, t, intl, opts.fee, LIMIT, LIMIT_FEE, LIMIT_FREE);
   return t(m.unlimited ? UNLIMITED : m.custom);
 }
 
 /** Μέσα σε πρόταση («Περιλαμβάνονται: …, απεριόριστα χιλιόμετρα, ΦΠΑ»). */
-function inline(row, t, intl = 'el-GR') {
+function inline(row, t, intl = 'el-GR', opts = {}) {
   const m = of(row);
-  if (m.limitKm) return t(LIMIT_INLINE, { km: number(m.limitKm, intl) });
+  if (m.limitKm) return limitText(m.limitKm, t, intl, opts.fee, LIMIT_INLINE, LIMIT_INLINE_FEE, LIMIT_INLINE_FREE);
   return t(m.unlimited ? UNLIMITED : m.custom).toLocaleLowerCase(intl);
 }
 
-module.exports = { UNLIMITED, LIMIT, LIMIT_INLINE, MAX_LIMIT_KM, parse, policyText, of, isUnlimited, label, inline };
+/** Έχει όριο χιλιομέτρων (άρα και χρέωση πέραν του ορίου, αν έχει οριστεί). */
+function hasLimit(row) {
+  return Boolean(of(row).limitKm);
+}
+
+module.exports = {
+  UNLIMITED,
+  LIMIT,
+  LIMIT_INLINE,
+  LIMIT_FEE,
+  LIMIT_FREE,
+  LIMIT_INLINE_FEE,
+  LIMIT_INLINE_FREE,
+  MAX_LIMIT_KM,
+  parse,
+  policyText,
+  of,
+  isUnlimited,
+  hasLimit,
+  label,
+  inline,
+};

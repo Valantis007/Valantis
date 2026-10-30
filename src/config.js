@@ -122,6 +122,8 @@ const config = {
     finesAdminFeeCents: euros('FINES_ADMIN_FEE', 2000),
     lostKeyFeeCents: euros('LOST_KEY_FEE', 25000),
     ferryFeeCents: euros('FERRY_FEE', 0),
+    // Χρέωση ανά επιπλέον χιλιόμετρο για αυτοκίνητα με όριο χιλιομέτρων (0 = χωρίς χρέωση).
+    extraKmCents: euros('EXTRA_KM_FEE', 0),
     // Χρέωση ακύρωσης εντός του ορίου δωρεάν ακύρωσης ή μη εμφάνισης (0 = το μίσθωμα μίας ημέρας).
     lateCancelFeeCents: euros('LATE_CANCEL_FEE', 0),
     // Ανώτατο όριο πληρωμής με μετρητά (ν. 4446/2016) — να επιβεβαιωθεί από τον λογιστή.

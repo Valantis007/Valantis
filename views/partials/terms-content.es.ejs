@@ -58,6 +58,7 @@
     <tbody>
       <tr><td>Combustible que falte</td><td><%= format.money(t.fuelPerLitreCents) %> / litro + cargo por repostaje de <%= format.money(t.refuelFeeCents) %></td></tr>
       <tr><td>Retraso en la devolución de más de <%= r.graceMinutes %> minutos</td><td>Un día adicional a la tarifa diaria de la reserva</td></tr>
+      <tr><td>Kilómetros adicionales (para coches con límite de kilometraje)</td><td><% if (t.extraKmCents) { %><%= format.money(t.extraKmCents) %> por km<% } else { %>Sin cargo<% } %></td></tr>
       <tr><td>Limpieza especial (tabaco, arena, mascotas)</td><td><%= format.money(t.cleaningFeeCents) %></td></tr>
       <tr><td>Multas / peajes</td><td>El importe exacto, con copia de la notificación, + gastos de gestión de <%= format.money(t.finesAdminFeeCents) %></td></tr>
       <tr><td>Pérdida de llave</td><td><%= format.money(t.lostKeyFeeCents) %></td></tr>

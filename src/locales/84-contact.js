@@ -20,7 +20,7 @@ module.exports = {
     'Γεια σας {name}, εδώ {company}, σχετικά με την κράτησή σας {ref}.': 'Hello {name}, this is {company}, about your booking {ref}.',
     // «Η κράτησή μου» στα emails και ο σύνδεσμος /b/<token>
     'Ο σύνδεσμος ανοίγει την κράτησή σας χωρίς κωδικό· μην προωθήσετε αυτό το email.':
-      'The link opens your booking without a booking reference; do not forward this email.',
+      'The link opens your booking without you having to enter a code; do not forward this email.',
     'Ο σύνδεσμος της κράτησης δεν ισχύει πλέον. Συμπληρώστε τον κωδικό και το email της κράτησης.':
       'The booking link is no longer valid. Enter the booking reference and the email address of the booking.',
     // «Χρειάζεστε αλλαγή;» (views/booking/_change.ejs) και φόρμα επικοινωνίας
@@ -49,7 +49,7 @@ module.exports = {
       'Hola, {name}. Le escribimos de {company}. Para la reserva {ref} (recogida el {date}), ¿podría enviarnos el número de su vuelo? Así le esperaremos aunque el vuelo se retrase.',
     'Γεια σας {name}, εδώ {company}, σχετικά με την κράτησή σας {ref}.': 'Hola, {name}. Le escribimos de {company} en relación con su reserva {ref}.',
     'Ο σύνδεσμος ανοίγει την κράτησή σας χωρίς κωδικό· μην προωθήσετε αυτό το email.':
-      'El enlace abre su reserva sin código de reserva; no reenvíe este correo electrónico.',
+      'El enlace abre su reserva sin necesidad de introducir ningún código; no reenvíe este correo electrónico.',
     'Ο σύνδεσμος της κράτησης δεν ισχύει πλέον. Συμπληρώστε τον κωδικό και το email της κράτησης.':
       'El enlace de la reserva ya no es válido. Indique el código de reserva y el email de la reserva.',
     'Χρειάζεστε αλλαγή;': '¿Necesita un cambio?',

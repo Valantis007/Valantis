@@ -128,8 +128,13 @@ module.exports = function bookingRoutes(db) {
       pickupNeedsAddress: Boolean(search.pickupLocation.needs_address),
       returnNeedsAddress: Boolean(search.returnLocation.needs_address),
     });
-    if (Object.keys(errors).length) {
-      return renderForm(req, res, { status: 422, car, search, driver, errors, selectedExtras });
+    // Το σύνολο που έβλεπε ο πελάτης (κρυφό πεδίο, ενημερώνεται από το /api/quote) πρέπει να είναι το
+    // σύνολο που θα χρεωθεί· αλλιώς η φόρμα εμφανίζεται ξανά με το σωστό σύνολο, χωρίς κράτηση.
+    const expectedTotalCents = bookings.expectedTotal(req.body);
+    const totalChanged =
+      expectedTotalCents !== null && expectedTotalCents !== bookings.quoteFor(db, { car, search, extras: selectedExtras }).totalCents;
+    if (Object.keys(errors).length || totalChanged) {
+      return renderForm(req, res, { status: 422, car, search, driver, errors, selectedExtras, formError: totalChanged ? bookings.TOTAL_CHANGED : null });
     }
 
     // Ο ίδιος επισκέπτης ξαναϋποβάλλει (π.χ. άλλαξε τρόπο πληρωμής): η προηγούμενη
@@ -146,10 +151,11 @@ module.exports = function bookingRoutes(db) {
     try {
       // Κρατήσεις που καταχωρεί ο διαχειριστής (π.χ. τηλεφωνικές) δεν συνδέονται με τον δικό του λογαριασμό.
       const userId = req.user && req.user.role !== 'admin' ? req.user.id : null;
-      booking = bookings.createBooking(db, { car, search, extras: selectedExtras, driver, userId, locale: req.locale });
+      booking = bookings.createBooking(db, { car, search, extras: selectedExtras, driver, userId, locale: req.locale, expectedTotalCents });
     } catch (err) {
       if (err instanceof bookings.BookingError) {
-        return renderForm(req, res, { status: 409, car, search, driver, formError: err.i18n || err.message, selectedExtras });
+        const status = err.code === 'total_changed' ? 422 : 409;
+        return renderForm(req, res, { status, car, search, driver, formError: err.i18n || err.message, selectedExtras });
       }
       throw err;
     }
