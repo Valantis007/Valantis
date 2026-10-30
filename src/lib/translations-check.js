@@ -6,15 +6,17 @@
 
 const i18n = require('./i18n');
 const mileage = require('./mileage');
+const { looksGreek } = require('./translit');
 
 const LANGS = ['en', 'es'];
 const LANG_NAMES = { en: 'αγγλικά', es: 'ισπανικά' };
 
 const filled = (v) => v !== null && v !== undefined && String(v).trim() !== '';
 
+// Κενή μετάφραση ή μετάφραση γραμμένη στα ελληνικά (π.χ. αντιγραφή του ελληνικού κειμένου) = λείπει.
 function missingLangs(row, field) {
   if (!filled(row[field])) return [];
-  return LANGS.filter((l) => !filled(row[`${field}_${l}`]));
+  return LANGS.filter((l) => !filled(row[`${field}_${l}`]) || looksGreek(row[`${field}_${l}`]));
 }
 
 /**
@@ -49,6 +51,37 @@ function missingTranslations(db) {
   return items;
 }
 
+/**
+ * Ανοιχτές χρεώσεις (προτεινόμενες, σε αμφισβήτηση ή αποδεκτές και απλήρωτες) σε κρατήσεις πελατών
+ * στα αγγλικά/ισπανικά, με περιγραφή ή τεκμηρίωση γραμμένη στα ελληνικά (π.χ. καταχωρίστηκαν πριν
+ * υπάρξει ο έλεγχος της γλώσσας): ο πελάτης τις διαβάζει — και τις αποδέχεται — στα ελληνικά. Το
+ * γραφείο τις αποσύρει και τις καταχωρίζει ξανά στη γλώσσα του πελάτη. Οι έτοιμες περιγραφές
+ * μεταφράζονται, άρα δεν μετράνε· ούτε η ένδειξη «Πέραν της απαλλαγής: …».
+ */
+function greekCharges(db) {
+  const presets = require('./presets');
+  const rows = db
+    .prepare(
+      `SELECT c.id, c.booking_id, c.description, c.evidence, c.status, b.reference, b.locale
+       FROM booking_charges c JOIN bookings b ON b.id = c.booking_id
+       WHERE b.locale IN ('en', 'es')
+         AND (c.status IN ('proposed', 'disputed') OR (c.status = 'accepted' AND c.paid_cents < c.amount_cents))
+       ORDER BY c.id`,
+    )
+    .all();
+  const items = [];
+  for (const c of rows) {
+    const fields = [];
+    if (!presets.isChargeDescription(c.description) && looksGreek(c.description)) fields.push('Περιγραφή');
+    const evidence = String(c.evidence || '').replace(/^Πέραν της απαλλαγής: /m, '');
+    if (looksGreek(evidence)) fields.push('Τεκμηρίωση');
+    if (fields.length) {
+      items.push({ ...c, fields, langName: LANG_NAMES[c.locale], href: `/admin/bookings/${c.booking_id}#charges` });
+    }
+  }
+  return items;
+}
+
 // id → λίστα πεδίων χωρίς μετάφραση, για ένα είδος (για την ένδειξη στις λίστες).
 function byRow(items, type) {
   const map = {};
@@ -56,4 +89,4 @@ function byRow(items, type) {
   return map;
 }
 
-module.exports = { missingTranslations, byRow, LANG_NAMES };
+module.exports = { missingTranslations, greekCharges, byRow, LANG_NAMES };

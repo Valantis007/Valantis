@@ -65,7 +65,7 @@
       </div>
 
       <div class="card pad">
-        <h2 class="h4">Χρεώσεις μετά την επιστροφή</h2>
+        <h2 class="h4" id="charges">Χρεώσεις μετά την επιστροφή</h2>
         <% if (!charges.length) { %><p class="muted small">Καμία χρέωση.</p><% } else { %>
         <div class="table-wrap">
           <table class="table">
@@ -334,7 +334,7 @@
           <h2 class="h4">Μηνύματα για την κράτηση</h2>
           <ul class="plain small">
             <% bookingMessages.forEach(function (m) { %>
-              <li><% if (m.kind !== 'question') { %><strong><%= format.label('messageKind', m.kind) %>:</strong> <% } %><%= m.subject %> <span class="muted">· <%= format.utcTimestamp(m.created_at, config.rules.timezone) %><%= m.handled ? '' : ' · εκκρεμεί' %></span></li>
+              <li><% if (m.kind !== 'question') { %><strong><%= format.label('messageKind', m.kind) %>:</strong> <% } %><%= m.subject %> <span class="muted">· <%= m.email %> · <%= format.utcTimestamp(m.created_at, config.rules.timezone) %><%= m.handled ? '' : ' · εκκρεμεί' %></span><% if (m.warning) { %><br><strong class="error">⚠ <%= m.warning %></strong><% } %></li>
             <% }) %>
           </ul>
           <a href="/admin/messages" class="small">Όλα τα μηνύματα</a>

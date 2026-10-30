@@ -90,4 +90,17 @@ function seedLocations(rules = { openingHour: 8, closingHour: 22 }) {
 // να γραφτούν οι πραγματικές (τις βλέπει ο πελάτης και τις ψάχνει το κουμπί «Οδηγίες πορείας»).
 const PLACEHOLDER_ADDRESSES = seedLocations().filter((l) => !l.needs_address).map((l) => l.address);
 
-module.exports = { seedLocations, HOTEL_ADDRESS, PLACEHOLDER_ADDRESSES };
+// Οι ενδεικτικές οδηγίες («Πώς θα μας βρείτε»): ο «Έλεγχος συστήματος» υπενθυμίζει να ελεγχθούν
+// (π.χ. ωράριο, σημείο συνάντησης). Το ωράριο του γραφείου μπορεί να άλλαξε μετά την εγκατάσταση.
+function placeholderInstructions(rules) {
+  const texts = new Set();
+  for (const set of [seedLocations(), seedLocations(rules)]) {
+    for (const l of set) {
+      texts.add(l.instructions);
+      texts.add(l.return_instructions);
+    }
+  }
+  return [...texts];
+}
+
+module.exports = { seedLocations, HOTEL_ADDRESS, PLACEHOLDER_ADDRESSES, placeholderInstructions };

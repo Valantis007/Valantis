@@ -259,7 +259,13 @@ module.exports = function publicRoutes(db) {
     if (Object.keys(errors).length) {
       return res.status(422).render('pages/contact', { title: 'Επικοινωνία', values, errors, locations: locations() });
     }
-    db.prepare('INSERT INTO messages (name, email, phone, subject, body, kind, booking_reference, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
+    // Ο αποστολέας έχει πρόσβαση στην κράτηση (ίδια συνεδρία ή λογαριασμός); Αλλιώς η διαχείριση ελέγχει
+    // ότι το email είναι αυτό της κράτησης, πριν κάνει αλλαγές (π.χ. αίτημα αλλαγής από τρίτον).
+    const own = values.booking_reference ? ownBooking(req, values.booking_reference) : null;
+    const referenced = values.booking_reference ? bookings.getByReference(db, values.booking_reference) : null;
+    db.prepare(
+      'INSERT INTO messages (name, email, phone, subject, body, kind, booking_reference, user_id, booking_access) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    ).run(
       values.name,
       values.email,
       values.phone || null,
@@ -268,7 +274,9 @@ module.exports = function publicRoutes(db) {
       values.kind,
       values.booking_reference || null,
       req.user ? req.user.id : null,
+      own ? 1 : 0,
     );
+    const bookingWarning = bookings.messageBookingWarning({ ...values, booking_access: own ? 1 : 0 }, referenced);
     // Επιβεβαίωση λήψης στον πελάτη (υποχρεωτική για παράπονα), στη γλώσσα της σελίδας.
     mailer.sendInBackground({
       to: values.email,
@@ -285,12 +293,11 @@ module.exports = function publicRoutes(db) {
       replyTo: values.email,
       subject: `Νέο μήνυμα: ${values.subject}`,
       template: 'admin-contact',
-      data: { message: values },
+      data: { message: values, bookingWarning },
     });
     if (values.kind === 'change_request') {
       req.flash('success', 'Λάβαμε το αίτημα αλλαγής. Θα σας απαντήσουμε το συντομότερο· η αλλαγή ισχύει μόνο αφού σας την επιβεβαιώσουμε.');
       // Πίσω στη σελίδα της κράτησης, αν ο επισκέπτης έχει πρόσβαση σε αυτήν.
-      const own = ownBooking(req, values.booking_reference);
       return res.redirect(own ? `/booking/${own.reference}` : '/contact');
     }
     req.flash('success', COMPLAINT_KINDS.includes(values.kind) ? 'Λάβαμε το μήνυμά σας. Θα σας απαντήσουμε αιτιολογημένα εντός 15 ημερών.' : 'Λάβαμε το μήνυμά σας. Θα σας απαντήσουμε το συντομότερο.');

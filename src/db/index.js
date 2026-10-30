@@ -472,8 +472,9 @@ const MIGRATIONS = [
 
   // 11: «Πώς θα μας βρείτε»: οδηγίες παραλαβής και επιστροφής ανά σημείο (και στα αγγλικά/ισπανικά),
   //     σύνδεσμος χάρτη, και διεύθυνση του πελάτη για σημεία όπως η «Παράδοση σε ξενοδοχείο».
-  //     Τα αρχικά ενδεικτικά σημεία (αν έχουν ακόμη το αρχικό ελληνικό όνομα) παίρνουν τις
-  //     ενδεικτικές οδηγίες του src/db/seed-locations.js και στις τρεις γλώσσες.
+  //     Τα αρχικά ενδεικτικά σημεία (αν έχουν ακόμη το αρχικό ελληνικό όνομα ΚΑΙ την αρχική
+  //     ενδεικτική διεύθυνση) παίρνουν τις ενδεικτικές οδηγίες του src/db/seed-locations.js και στις
+  //     τρεις γλώσσες. Σημείο με πραγματική διεύθυνση δεν παίρνει οδηγίες που ίσως δεν ισχύουν.
   (db) => {
     db.exec(`
       ALTER TABLE locations ADD COLUMN instructions TEXT NOT NULL DEFAULT '';
@@ -495,11 +496,11 @@ const MIGRATIONS = [
       `UPDATE locations SET instructions = :instructions, instructions_en = :instructions_en, instructions_es = :instructions_es,
          return_instructions = :return_instructions, return_instructions_en = :return_instructions_en,
          return_instructions_es = :return_instructions_es, needs_address = :needs_address
-       WHERE name = :name AND instructions = '' AND return_instructions = ''`,
+       WHERE name = :name AND address = :address AND instructions = '' AND return_instructions = ''`,
     );
     for (const l of seedLocations(config.rules)) {
-      const { name, instructions, instructions_en, instructions_es, return_instructions, return_instructions_en, return_instructions_es, needs_address } = l;
-      update.run({ name, instructions, instructions_en, instructions_es, return_instructions, return_instructions_en, return_instructions_es, needs_address });
+      const { name, address, instructions, instructions_en, instructions_es, return_instructions, return_instructions_en, return_instructions_es, needs_address } = l;
+      update.run({ name, address, instructions, instructions_en, instructions_es, return_instructions, return_instructions_en, return_instructions_es, needs_address });
     }
     // Σημείο «στη διεύθυνση που θα μας δώσετε» με άλλο όνομα: ζητά κι αυτό διεύθυνση από τον πελάτη.
     db.prepare('UPDATE locations SET needs_address = 1 WHERE address = ?').run(HOTEL_ADDRESS);
@@ -528,6 +529,13 @@ const MIGRATIONS = [
   `
   ALTER TABLE bookings ADD COLUMN switched_to_pickup_at TEXT;
   ALTER TABLE bookings ADD COLUMN payment_reminder_sent_at TEXT;
+  `,
+
+  // 14: Μήνυμα της φόρμας επικοινωνίας με κωδικό κράτησης: 1 όταν ο αποστολέας είχε πρόσβαση στην
+  //     κράτηση (σύνδεσμος/κωδικός και email της κράτησης στην ίδια συνεδρία, ή ο λογαριασμός του).
+  //     Η διαχείριση προειδοποιεί όταν το email του μηνύματος δεν είναι αυτό της κράτησης.
+  `
+  ALTER TABLE messages ADD COLUMN booking_access INTEGER NOT NULL DEFAULT 0;
   `,
 ];
 

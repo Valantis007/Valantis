@@ -1,8 +1,8 @@
 'use strict';
 
 // Διορθώσεις μετά τον τρίτο έλεγχο: σύνολο που άλλαξε πριν την υποβολή, WhatsApp μόνο σε τηλέφωνο με
-// βέβαιη χώρα, χρέωση χιλιομέτρων πέραν του ορίου, κωδικός κράτησης υποχρεωτικός στο αίτημα αλλαγής,
-// ρυθμίσεις δοκιμών, διάσωση πληρωμών.
+// βέβαιη χώρα, χρέωση χιλιομέτρων πέραν του ορίου, αίτημα αλλαγής από άλλο email, κωδικός κράτησης
+// υποχρεωτικός στο αίτημα αλλαγής, ρυθμίσεις δοκιμών, διάσωση πληρωμών, μεταφράσεις της διαχείρισης.
 
 const h = require('./helpers');
 const test = require('node:test');
@@ -17,9 +17,10 @@ const payments = require('../src/lib/payments');
 const rescue = require('../src/lib/payment-rescue');
 const settings = require('../src/lib/settings');
 const { customerDigits } = require('../src/lib/phone');
-const { openDb } = require('../src/db');
+const { openDb, migrate, MIGRATIONS } = require('../src/db');
 const { seedIfEmpty } = require('../src/db/seed-data');
 const { createApp } = require('../src/app');
+const { looksGreek } = require('../src/lib/translit');
 
 async function adminAgent(db, app) {
   const admin = await h.createUser(db, { email: 'admin@example.com', role: 'admin' });
@@ -205,6 +206,43 @@ test('αίτημα αλλαγής: ο κωδικός κράτησης χωρίς
 });
 
 // ---------------------------------------------------------------------------
+// L10: αίτημα αλλαγής από άλλο email ή με άγνωστο κωδικό
+// ---------------------------------------------------------------------------
+
+test('αίτημα αλλαγής: προειδοποίηση στη διαχείριση για άλλο email από της κράτησης ή άγνωστο κωδικό', async () => {
+  const { db, app } = h.setup();
+  const owner = h.agent(app);
+  const res = await h.post(owner, '/booking', { ...h.searchParams(), ...h.driver() });
+  const ref = h.bookingRef(res);
+  const b = bookingsLib.getByReference(db, ref);
+
+  const send = (agent, email, reference) =>
+    h.post(agent, '/contact', { name: 'X Y', email, subject: 'Αλλαγή', body: 'Θέλω άλλες ημερομηνίες παρακαλώ.', kind: 'change_request', booking_reference: reference });
+  h.mailer.outbox.length = 0;
+  await send(h.agent(app), 'stranger@example.com', ref); // τρίτος, χωρίς πρόσβαση
+  await send(owner, 'other@example.com', ref); // ο πελάτης (έχει πρόσβαση), με άλλο email
+  await send(h.agent(app), 'GIORGOS@example.com', ref); // το email της κράτησης
+  await send(h.agent(app), 'x@example.com', 'ZZZZ9999'); // άγνωστος κωδικός
+  await h.mailer.flush();
+  const warning = 'Άλλο email από αυτό της κράτησης — επιβεβαιώστε την ταυτότητα πριν από αλλαγές';
+  const office = h.mailer.outbox.filter((m) => m.to === 'office@example.gr');
+  assert.equal(office.length, 4);
+  const byFrom = (email) => office.find((m) => m.html.includes(email));
+  assert.ok(byFrom('stranger@example.com').html.includes(warning));
+  assert.ok(!byFrom('other@example.com').html.includes(warning), 'είχε πρόσβαση στην κράτηση');
+  assert.ok(!byFrom('GIORGOS@example.com').html.includes(warning), 'ίδιο email (χωρίς πεζά/κεφαλαία)');
+  assert.ok(byFrom('x@example.com').html.includes('Άγνωστος κωδικός κράτησης'));
+
+  const aa = await adminAgent(db, app);
+  const list = await aa.get('/admin/messages');
+  assert.equal(list.text.split(warning).length - 1, 1);
+  assert.match(list.text, /Άγνωστος κωδικός κράτησης/);
+  const page = await aa.get(`/admin/bookings/${b.id}`);
+  assert.equal(page.text.split(warning).length - 1, 1);
+  assert.match(page.text, /stranger@example\.com/);
+});
+
+// ---------------------------------------------------------------------------
 // L3, L4, L5: Ρυθμίσεις δοκιμών
 // ---------------------------------------------------------------------------
 
@@ -258,6 +296,34 @@ test('ρυθμίσεις: κομμένο κλειδί sk_test_, ρύθμιση �
   } else {
     assert.fail(`αναμενόταν υπερισχύουσα ρύθμιση (SMTP_HOST=${before})`);
   }
+});
+
+// ---------------------------------------------------------------------------
+// L6: ενδεικτικές οδηγίες σημείων
+// ---------------------------------------------------------------------------
+
+test('σημεία: η μετάβαση 11 δεν βάζει ενδεικτικές οδηγίες σε σημείο με άλλη διεύθυνση· ο έλεγχος συστήματος τις υπενθυμίζει', async () => {
+  // Παλιά βάση (μεταβάσεις έως τη 10) με δύο σημεία με το αρχικό όνομα: ένα με την αρχική διεύθυνση, ένα με πραγματική.
+  const raw = new (require('node:sqlite').DatabaseSync)(':memory:');
+  raw.exec('PRAGMA foreign_keys = ON');
+  for (let v = 0; v < 10; v += 1) {
+    if (typeof MIGRATIONS[v] === 'function') MIGRATIONS[v](raw);
+    else raw.exec(MIGRATIONS[v]);
+  }
+  raw.exec('PRAGMA user_version = 10');
+  raw.exec(`INSERT INTO locations (name, address, fee_cents, sort_order) VALUES ('Αεροδρόμιο', 'Αίθουσα αφίξεων', 0, 1), ('Λιμάνι', 'Πύλη Ε7, Πειραιάς', 0, 2)`);
+  migrate(raw);
+  const rows = raw.prepare('SELECT name, instructions FROM locations ORDER BY sort_order').all();
+  assert.match(rows[0].instructions, /Θα σας περιμένει συνάδελφός μας/);
+  assert.equal(rows[1].instructions, '', 'πραγματική διεύθυνση: χωρίς ενδεικτικές οδηγίες');
+
+  const { db: seeded, app } = h.setup();
+  const aa = await adminAgent(seeded, app);
+  const sys = await aa.get('/admin/system');
+  assert.match(sys.text, /Σημεία με ενδεικτικές οδηγίες — ελέγξτε τις: Γραφείο - Κέντρο πόλης, Αεροδρόμιο, Λιμάνι, Παράδοση σε ξενοδοχείο \(εντός πόλης\)/);
+  seeded.prepare("UPDATE locations SET instructions = 'Πραγματικές οδηγίες', instructions_en = 'Real', instructions_es = 'Reales', return_instructions = 'Πραγματικές', return_instructions_en = 'Real', return_instructions_es = 'Reales'").run();
+  assert.match((await aa.get('/admin/system')).text, /Οδηγίες σημείων παραλαβής: χωρίς ενδεικτικά κείμενα/);
+  raw.close();
 });
 
 // ---------------------------------------------------------------------------
@@ -353,4 +419,66 @@ test('υπενθύμιση πληρωμής: η λήξη της δέσμευση
   const booking = { ...bookingsLib.getByReference(db, h.bookingRef(res)), hold_expires_at: now + 30 * 60000 };
   const html = await mailer.render('payment-reminder', { booking, extras: [], nowMs: now }, 'en');
   assert.match(html, /until <strong>00:20, 31\/10\/2026<\/strong> \(Greek time\)/);
+});
+
+// ---------------------------------------------------------------------------
+// T1, T2, T3: μεταφράσεις
+// ---------------------------------------------------------------------------
+
+test('διαχείριση: ελληνικό κείμενο στα πεδία αγγλικών/ισπανικών απορρίπτεται και μετράει ως μετάφραση που λείπει', async () => {
+  const { db, app } = h.setup();
+  const aa = await adminAgent(db, app);
+  const EXTRA = { name: 'Αλυσίδες χιονιού', description: '', price: '5', pricing: 'per_rental', kind: 'other', max_qty: '1', sort_order: '9', active: '1' };
+  const bad = await h.post(aa, '/admin/extras', { ...EXTRA, name_en: 'Αλυσίδες χιονιού', name_es: 'Cadenas para nieve' }, '/admin/extras');
+  assert.equal(bad.status, 422);
+  assert.match(bad.text, /Το κείμενο στα αγγλικά είναι γραμμένο στα ελληνικά — γράψτε τη μετάφραση\./);
+  assert.doesNotMatch(bad.text, /Το κείμενο στα ισπανικά είναι γραμμένο στα ελληνικά/);
+  const ok = await h.post(aa, '/admin/extras', { ...EXTRA, name_en: 'Snow chains', name_es: 'Cadenas para nieve' }, '/admin/extras');
+  assert.equal(ok.status, 303);
+
+  // Παλιά δεδομένα με ελληνικά στη «μετάφραση»: στα «Μεταφράσεις που λείπουν».
+  db.prepare("UPDATE locations SET address_es = 'Αίθουσα αφίξεων' WHERE id = 2").run();
+  const sys = await aa.get('/admin/system');
+  assert.match(sys.text, /Μεταφράσεις: λείπουν 1/);
+  assert.match(sys.text, /Διεύθυνση: «Αίθουσα αφίξεων»[\s\S]*?Λείπει στα ισπανικά/);
+});
+
+test('λήψη δεδομένων λογαριασμού: σημεία, πρόσθετα και έτοιμες περιγραφές χρεώσεων στη γλώσσα του πελάτη', async () => {
+  const { db, app } = h.setup();
+  const agent = h.agent(app);
+  await h.post(agent, '/en/register', { first_name: 'Ann', last_name: 'Lee', email: 'ann@example.com', password: 'Password123', password_confirm: 'Password123' }, '/en/register');
+  const seat = db.prepare("SELECT * FROM extras WHERE kind = 'child_seat'").get();
+  const res = await h.post(
+    agent,
+    '/en/booking',
+    { ...h.searchParams({ pickupLocation: 2, returnLocation: 1 }), ...h.driver({ first_name: 'Ann', last_name: 'Lee', email: 'ann@example.com', license_country: 'UK', child_info: '3 years', [`extra_${seat.id}`]: '1' }) },
+    '/en/contact',
+  );
+  assert.equal(res.status, 303);
+  const b = bookingsLib.getByReference(db, h.bookingRef(res));
+  db.prepare(`INSERT INTO booking_charges (booking_id, category, description, amount_cents, status, created_by) VALUES (?, 'cleaning', 'Ειδικός καθαρισμός του αυτοκινήτου', 3000, 'charged', 'test')`).run(b.id);
+  const exp = await agent.get('/en/account/export');
+  const data = JSON.parse(exp.text);
+  const out = data.bookings[0];
+  assert.equal(out.pickup_location, 'Airport');
+  assert.equal(out.return_location, 'Office - City centre');
+  assert.equal(out.extras[0].name, seat.name_en);
+  assert.equal(out.charges[0].description, 'Special cleaning of the car');
+  assert.equal(looksGreek(JSON.stringify(data)), false, JSON.stringify(data).match(/.{20}[α-ωά-ώ].{20}/));
+});
+
+test('έλεγχος συστήματος: ανοιχτές χρεώσεις με ελληνικό κείμενο σε πελάτες στα αγγλικά/ισπανικά', async () => {
+  const { db, app } = h.setup();
+  const res = await h.post(h.agent(app), '/en/booking', { ...h.searchParams(), ...h.driver({ license_country: 'UK' }) }, '/en/contact');
+  const b = bookingsLib.getByReference(db, h.bookingRef(res));
+  const add = db.prepare(`INSERT INTO booking_charges (booking_id, category, description, evidence, amount_cents, status, created_by) VALUES (?, ?, ?, ?, ?, ?, 'test')`);
+  add.run(b.id, 'damage', 'Γρατζουνιά στον καθρέφτη', 'Πρακτικό 12', 10000, 'proposed'); // ελληνικά: εμφανίζεται
+  add.run(b.id, 'cleaning', 'Ειδικός καθαρισμός του αυτοκινήτου', null, 3000, 'accepted'); // έτοιμη περιγραφή: μεταφράζεται
+  add.run(b.id, 'damage', 'Scratch', 'Report 1\nΠέραν της απαλλαγής: §7 exclusion', 9000, 'proposed'); // ένδειξη που μεταφράζεται
+  add.run(b.id, 'other', 'Παλιά χρέωση', null, 1000, 'withdrawn'); // όχι ανοιχτή
+  const aa = await adminAgent(db, app);
+  const sys = await aa.get('/admin/system');
+  assert.match(sys.text, /Χρεώσεις με ελληνικό κείμενο σε πελάτες στα αγγλικά\/ισπανικά: 1/);
+  assert.match(sys.text, new RegExp(`Κράτηση ${b.reference}</strong> \\(πελάτης στα αγγλικά\\) — Περιγραφή, Τεκμηρίωση: «Γρατζουνιά στον καθρέφτη» <a href="/admin/bookings/${b.id}#charges">`));
+  assert.doesNotMatch(sys.text, /Παλιά χρέωση/);
 });

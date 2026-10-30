@@ -234,6 +234,20 @@ function getEvents(db, bookingId) {
  * Δημιουργεί κράτηση. Ο έλεγχος διαθεσιμότητας και η εγγραφή γίνονται
  * στην ίδια συναλλαγή, ώστε να μην μπορεί να γίνει διπλοκράτηση.
  */
+/**
+ * Μήνυμα της φόρμας επικοινωνίας (π.χ. αίτημα αλλαγής) που αναφέρει κωδικό κράτησης: προειδοποίηση για
+ * τη διαχείριση (μόνο ελληνικά) όταν ο κωδικός δεν υπάρχει ή όταν το email του μηνύματος δεν είναι
+ * αυτό της κράτησης και ο αποστολέας δεν είχε πρόσβαση στην κράτηση. Αλλιώς null.
+ * message: { booking_reference, email, booking_access }· booking: η κράτηση (ή null) — { email }.
+ */
+function messageBookingWarning(message, booking) {
+  if (!message || !message.booking_reference) return null;
+  if (!booking || !booking.email) return 'Άγνωστος κωδικός κράτησης';
+  const same = String(message.email || '').trim().toLowerCase() === String(booking.email).trim().toLowerCase();
+  if (!same && !message.booking_access) return 'Άλλο email από αυτό της κράτησης — επιβεβαιώστε την ταυτότητα πριν από αλλαγές';
+  return null;
+}
+
 // Το σύνολο που είδε ο πελάτης διαφέρει από αυτό που υπολογίζεται τώρα (π.χ. «Πίσω» του browser με
 // επιλεγμένη την FDW αλλά το βασικό σύνολο στην οθόνη, υποβολή χωρίς JavaScript ή πριν ενημερωθεί η τιμή).
 const TOTAL_CHANGED = 'Το σύνολο άλλαξε· ελέγξτε το νέο ποσό πριν την κράτηση.';
@@ -444,6 +458,7 @@ module.exports = {
   activeExtras,
   damageWaiver,
   quoteFor,
+  messageBookingWarning,
   TOTAL_CHANGED,
   expectedTotal,
   validateDriver,

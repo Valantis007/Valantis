@@ -7,7 +7,10 @@ const { str, isPhone, passwordProblems } = require('../lib/validation');
 const { BCRYPT_ROUNDS } = require('./auth');
 const { transaction } = require('../db');
 const time = require('../lib/time');
-const { languageLinks } = require('../lib/i18n');
+const i18n = require('../lib/i18n');
+const { languageLinks } = i18n;
+const bookings = require('../lib/bookings');
+const presets = require('../lib/presets');
 
 module.exports = function accountRoutes(db) {
   const router = express.Router();
@@ -87,7 +90,8 @@ module.exports = function accountRoutes(db) {
     const list = db
       .prepare(
         `SELECT b.reference, b.status, b.created_at, b.pickup_at, b.return_at, c.make, c.model,
-           pl.name AS pickup_location, rl.name AS return_location,
+           pl.name AS pickup_location, pl.name_en AS pickup_location_en, pl.name_es AS pickup_location_es,
+           rl.name AS return_location, rl.name_en AS return_location_en, rl.name_es AS return_location_es,
            b.first_name, b.last_name, b.email, b.phone, b.birth_date, b.license_number, b.license_country, b.license_issued,
            b.flight_number, b.notes, b.child_info, b.pickup_address, b.return_address, b.invoice_requested, b.invoice_vat, b.invoice_name, b.invoice_address,
            b.invoice_tax_office, b.invoice_activity, b.total_cents, b.paid_cents, b.refunded_cents, b.payment_status,
@@ -97,10 +101,20 @@ module.exports = function accountRoutes(db) {
          WHERE b.user_id = ? ORDER BY b.id`,
       )
       .all(req.user.id);
-    const bookingsOut = list.map(({ id, ...b }) => ({
+    // Στη γλώσσα της σελίδας: ονόματα σημείων και πρόσθετων (με το ελληνικό αν λείπει η μετάφραση) και
+    // οι έτοιμες περιγραφές χρεώσεων. Ό,τι έγραψε ο ίδιος ο πελάτης ή το γραφείο μένει όπως γράφτηκε.
+    const { locale } = req;
+    const t = (text) => i18n.t(locale, text);
+    const bookingsOut = list.map(({ id, pickup_location_en, pickup_location_es, return_location_en, return_location_es, ...b }) => ({
       ...b,
-      extras: db.prepare('SELECT name, qty, total_cents FROM booking_extras WHERE booking_id = ?').all(id),
-      charges: db.prepare('SELECT category, description, amount_cents, status, paid_cents, created_at FROM booking_charges WHERE booking_id = ?').all(id),
+      pickup_location: i18n.field({ name: b.pickup_location, name_en: pickup_location_en, name_es: pickup_location_es }, 'name', locale),
+      return_location: i18n.field({ name: b.return_location, name_en: return_location_en, name_es: return_location_es }, 'name', locale),
+      license_country: b.license_country === 'Ελλάδα' ? t('Ελλάδα') : b.license_country,
+      extras: bookings.getExtras(db, id).map((x) => ({ name: i18n.field(x, 'name', locale), qty: x.qty, total_cents: x.total_cents })),
+      charges: db
+        .prepare('SELECT category, description, amount_cents, status, paid_cents, created_at FROM booking_charges WHERE booking_id = ?')
+        .all(id)
+        .map((c) => ({ ...c, description: presets.isChargeDescription(c.description) ? t(c.description) : c.description })),
       deposits: db
         .prepare('SELECT method, status, amount_cents, captured_cents, card_brand, card_last4, held_at, settled_at FROM deposits WHERE booking_id = ?')
         .all(id),

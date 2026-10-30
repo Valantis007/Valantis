@@ -8,6 +8,7 @@ const multer = require('multer');
 
 const time = require('../lib/time');
 const format = require('../lib/format');
+const { looksGreek } = require('../lib/translit');
 const bookings = require('../lib/bookings');
 const payments = require('../lib/payments');
 const fiscal = require('../lib/fiscal');
@@ -23,7 +24,7 @@ const companyLib = require('../lib/company');
 const presets = require('../lib/presets');
 const places = require('../lib/places');
 const whatsapp = require('../lib/whatsapp');
-const { PLACEHOLDER_ADDRESSES } = require('../db/seed-locations');
+const { PLACEHOLDER_ADDRESSES, placeholderInstructions } = require('../db/seed-locations');
 const QRCode = require('qrcode');
 const { transaction, normalizeText } = require('../db');
 const { BLOCKING_SQL, OVERLAP_SQL, EFFECTIVE_RETURN_SQL, blockingParams } = require('../lib/availability');
@@ -70,9 +71,11 @@ function translationErrors(values, fields) {
   const errors = {};
   for (const name of fields) {
     if (!String(values[name] || '').trim()) continue;
-    const missingLangs = ['en', 'es'].filter((l) => !String(values[`${name}_${l}`] || '').trim());
-    for (const l of missingLangs) {
-      errors[`${name}_${l}`] = `Συμπληρώστε και τη μετάφραση στα ${LANGUAGE_NAMES[l]} — π.χ. με DeepL ή Google Translate.`;
+    for (const l of ['en', 'es']) {
+      const text = String(values[`${name}_${l}`] || '').trim();
+      if (!text) errors[`${name}_${l}`] = `Συμπληρώστε και τη μετάφραση στα ${LANGUAGE_NAMES[l]} — π.χ. με DeepL ή Google Translate.`;
+      // Ελληνικό κείμενο στο πεδίο της μετάφρασης (π.χ. αντιγραφή του ελληνικού): ο ξένος πελάτης θα έβλεπε ελληνικά.
+      else if (looksGreek(text)) errors[`${name}_${l}`] = `Το κείμενο στα ${LANGUAGE_NAMES[l]} είναι γραμμένο στα ελληνικά — γράψτε τη μετάφραση.`;
     }
   }
   return errors;
@@ -290,7 +293,10 @@ module.exports = function adminRoutes(db, { uploadDir, settings = {} }) {
       // «WhatsApp στον πελάτη»: έτοιμα μηνύματα στη γλώσσα του, στο τηλέφωνο της κράτησης.
       whatsappCustomer: whatsapp.customerLinks(b),
       // Μηνύματα της φόρμας επικοινωνίας για αυτή την κράτηση (π.χ. αίτημα αλλαγής).
-      bookingMessages: db.prepare('SELECT id, kind, subject, handled, created_at FROM messages WHERE booking_reference = ? ORDER BY created_at DESC LIMIT 20').all(b.reference),
+      bookingMessages: db
+        .prepare('SELECT id, kind, subject, handled, created_at, email, booking_reference, booking_access FROM messages WHERE booking_reference = ? ORDER BY created_at DESC LIMIT 20')
+        .all(b.reference)
+        .map((m) => ({ ...m, warning: bookings.messageBookingWarning(m, b) })),
     });
   });
 
@@ -1050,11 +1056,12 @@ module.exports = function adminRoutes(db, { uploadDir, settings = {} }) {
     // Ο κωδικός κράτησης γίνεται σύνδεσμος προς την κράτηση (αν υπάρχει).
     const rows = db
       .prepare(
-        `SELECT m.*, b.id AS booking_id FROM messages m
+        `SELECT m.*, b.id AS booking_id, b.email AS booking_email FROM messages m
          LEFT JOIN bookings b ON b.reference = m.booking_reference
          ORDER BY m.handled, m.created_at DESC LIMIT 200`,
       )
-      .all();
+      .all()
+      .map((m) => ({ ...m, warning: bookings.messageBookingWarning(m, m.booking_id ? { email: m.booking_email } : null) }));
     res.render('admin/messages', { title: 'Μηνύματα', rows });
   });
 
@@ -1138,6 +1145,34 @@ module.exports = function adminRoutes(db, { uploadDir, settings = {} }) {
         : null,
       placeholder.length ? { href: '/admin/locations', text: 'Διαχείριση → Σημεία' } : null,
     );
+    // Σημεία με τις ενδεικτικές οδηγίες της εγκατάστασης (ή της μετάβασης παλιάς βάσης): ο πελάτης τις
+    // διαβάζει στο «Πώς θα μας βρείτε» και στα emails· πρέπει να ισχύουν για το πραγματικό σημείο.
+    const sampleTexts = placeholderInstructions(config.rules);
+    const marks = sampleTexts.map(() => '?').join(', ');
+    const sampleInstructions = db
+      .prepare(`SELECT name FROM locations WHERE active = 1 AND (instructions IN (${marks}) OR return_instructions IN (${marks})) ORDER BY sort_order, id`)
+      .all(...sampleTexts, ...sampleTexts)
+      .map((l) => l.name);
+    add(
+      sampleInstructions.length ? 'warn' : 'ok',
+      sampleInstructions.length
+        ? `Σημεία με ενδεικτικές οδηγίες — ελέγξτε τις: ${sampleInstructions.join(', ')}`
+        : 'Οδηγίες σημείων παραλαβής: χωρίς ενδεικτικά κείμενα',
+      sampleInstructions.length
+        ? 'Οι οδηγίες («Πώς θα μας βρείτε», οδηγίες επιστροφής) είναι ενδεικτικά κείμενα της εγκατάστασης. Ο πελάτης τις διαβάζει στη σελίδα και στα emails: ελέγξτε ότι ισχύουν για το δικό σας σημείο (π.χ. σημείο συνάντησης, ωράριο) ή αλλάξτε τες (και στα αγγλικά/ισπανικά).'
+        : null,
+      sampleInstructions.length ? { href: '/admin/locations', text: 'Διαχείριση → Σημεία' } : null,
+    );
+    // Χρεώσεις που γράφτηκαν στα ελληνικά για πελάτη στα αγγλικά/ισπανικά (π.χ. πριν την ενημέρωση).
+    const greekChargeCount = translationsCheck.greekCharges(db).length;
+    if (greekChargeCount) {
+      add(
+        'bad',
+        `Χρεώσεις με ελληνικό κείμενο σε πελάτες στα αγγλικά/ισπανικά: ${greekChargeCount}`,
+        'Ο πελάτης διαβάζει (και αποδέχεται) την περιγραφή και την τεκμηρίωση στα ελληνικά. Αποσύρετε τη χρέωση και καταχωρίστε την ξανά στη γλώσσα του πελάτη.',
+        { href: '#greek-charges', text: 'Δείτε ποιες' },
+      );
+    }
     const missingCount = translationsCheck.missingTranslations(db).length;
     add(
       missingCount ? 'bad' : 'ok',
@@ -1170,6 +1205,7 @@ module.exports = function adminRoutes(db, { uploadDir, settings = {} }) {
       },
       testEmailTo: req.user.email,
       missingTranslations: translationsCheck.missingTranslations(db),
+      greekCharges: translationsCheck.greekCharges(db),
       companyTransliterated: companyLib.transliterated(),
       results: null,
       ...extra,
