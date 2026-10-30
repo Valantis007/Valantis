@@ -82,10 +82,25 @@ async function startRentalPayment(db, bookingId) {
     successUrl: `${i18n.siteUrl(booking.locale)}/booking/${booking.reference}/payment/return`,
     cancelUrl: `${i18n.siteUrl(booking.locale)}/booking/${booking.reference}/payment/cancel`,
   });
-  transaction(db, () => {
+  // Στο μεταξύ (όσο δημιουργούνταν η σελίδα στον πάροχο) η κράτηση μπορεί να άλλαξε, π.χ. «Πληρωμή κατά
+  // την παραλαβή» πατήθηκε σχεδόν ταυτόχρονα: η νέα σελίδα καταγράφεται (αν πληρωθεί παρ' όλα αυτά, η
+  // πληρωμή αντιστοιχίζεται κανονικά) αλλά κλείνει αμέσως και ο πελάτης δεν οδηγείται σε αυτήν.
+  const stillPayable = transaction(db, () => {
     insertCheckout(db, { id: checkout.id, provider: provider.name, bookingId: booking.id, kind: 'rental', amountCents: booking.total_cents, url: checkout.url });
+    const b = bookings.getById(db, booking.id);
+    if (b.status !== 'pending_payment' || b.payment_status !== 'unpaid') return false;
     db.prepare('UPDATE bookings SET checkout_id = ?, payment_provider = ? WHERE id = ?').run(checkout.id, provider.name, booking.id);
+    return true;
   });
+  if (!stillPayable) {
+    await expireOpenCheckouts(db, booking.id, 'rental');
+    try {
+      await reconcileCheckout(db, checkout.id, { actor: 'system' });
+    } catch (err) {
+      console.warn('[payments] Αδυναμία ελέγχου σελίδας πληρωμής που έκλεισε:', err.message);
+    }
+    throw new BookingError('Η πληρωμή δεν είναι πλέον δυνατή για αυτή την κράτηση.', 'not_payable');
+  }
   // Οι παλιότερες σελίδες κλείνουν, ώστε να μην πληρωθεί η κράτηση δύο φορές.
   await expireOpenCheckouts(db, booking.id, 'rental', { except: checkout.id });
   return checkout.url;

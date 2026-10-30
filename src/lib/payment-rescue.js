@@ -55,6 +55,20 @@ async function switchToPayAtPickup(db, bookingId, { actor = 'guest' } = {}) {
   if (!bookings.canSwitchToPayAtPickup(before)) {
     throw new BookingError('Η πληρωμή κατά την παραλαβή δεν είναι πλέον δυνατή για αυτή την κράτηση.', 'not_switchable');
   }
+  // Όσο γίνεται η αλλαγή (κλήσεις στον πάροχο), η υπενθύμιση «δεν έχει ολοκληρωθεί» δεν στέλνεται.
+  switching.add(bookingId);
+  try {
+    return await switchNow(db, bookingId, actor);
+  } finally {
+    switching.delete(bookingId);
+  }
+}
+
+// Κρατήσεις για τις οποίες ο πελάτης πάτησε «Πληρωμή κατά την παραλαβή» και η αλλαγή είναι σε εξέλιξη.
+// (Η ιστοσελίδα τρέχει σε μία διεργασία· η κατάσταση της κράτησης ελέγχεται ξανά και στη βάση.)
+const switching = new Set();
+
+async function switchNow(db, bookingId, actor) {
 
   const rows = openCheckouts(db, bookingId, 'rental');
   await payments.expireOpenCheckouts(db, bookingId, 'rental');
@@ -136,6 +150,8 @@ async function sendPaymentReminders(db, { nowMs = Date.now(), limit = 20 } = {})
     }
     // Πληρωμή σε εξέλιξη: δεν χρειάζεται υπενθύμιση (ξαναελέγχεται στον επόμενο κύκλο).
     if (inProgress) continue;
+    // Ο πελάτης μόλις πάτησε «Πληρωμή κατά την παραλαβή»: η κράτηση επιβεβαιώνεται, όχι υπενθύμιση.
+    if (switching.has(id)) continue;
 
     const claimed = transaction(db, () => {
       const res = db
@@ -149,7 +165,9 @@ async function sendPaymentReminders(db, { nowMs = Date.now(), limit = 20 } = {})
     });
     if (!claimed) continue;
 
+    // Τελευταίος έλεγχος αμέσως πριν φύγει το email (χωρίς αναμονή ανάμεσα): μόνο αν περιμένει ακόμη πληρωμή.
     const booking = bookings.getById(db, id);
+    if (booking.status !== 'pending_payment' || switching.has(id)) continue;
     mailer.sendInBackground({
       to: booking.email,
       subject: i18n.msg('Η κράτησή σας δεν έχει ολοκληρωθεί - κράτηση {ref}', { ref: booking.reference }),
@@ -159,6 +177,8 @@ async function sendPaymentReminders(db, { nowMs = Date.now(), limit = 20 } = {})
         extras: bookings.getExtras(db, booking.id),
         canPayCard: providers.onlineEnabled(),
         canPayAtPickup: bookings.canSwitchToPayAtPickup(booking, { nowMs }),
+        // Για την ώρα λήξης: με ημερομηνία αν η δέσμευση λήγει άλλη ημέρα (π.χ. μετά τα μεσάνυχτα).
+        nowMs,
       },
       // Με τη βάση: κουμπί «Η κράτησή μου» (σύνδεσμος /b/<token> με ένα πάτημα).
       db,

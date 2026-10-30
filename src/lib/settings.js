@@ -86,8 +86,15 @@ function defaultFrom(address) {
   return /[,;:<>@()[\]]/.test(name) ? `"${name}" <${address}>` : `${name} <${address}>`;
 }
 
+// «Χωρίς αποστολή email»: σβήνονται ο server, ο χρήστης και ο κωδικός (τα emails φαίνονται μόνο στον
+// «Έλεγχο συστήματος»). Ο αποστολέας και οι ειδοποιήσεις του γραφείου μένουν για την επόμενη ρύθμιση.
+const MAIL_OFF = { SMTP_HOST: '', SMTP_USER: '', SMTP_PASS: '' };
+
 function parseMail(body, cur) {
   const errors = {};
+  if (checkbox(body.mail_off)) {
+    return { form: mailForm({ ...cur, ...MAIL_OFF }), errors, updates: { ...MAIL_OFF }, transport: null, gmail: false, typedPass: false, off: true };
+  }
   const preset = body.preset === 'other' ? 'other' : 'gmail';
   const form = {
     preset,
@@ -237,6 +244,8 @@ function stripeKeyProblem(key) {
   if (/^pk_/.test(key)) return 'Αυτό είναι το «Publishable key». Χρειάζεται το «Secret key», που ξεκινά με sk_test_.';
   if (/^rk_/.test(key)) return 'Αυτό είναι «Restricted key». Χρειάζεται το «Secret key», που ξεκινά με sk_test_.';
   if (/^whsec_/.test(key)) return 'Αυτό είναι το webhook secret (whsec_…): μπαίνει στο δεύτερο πεδίο. Εδώ μπαίνει το «Secret key» (sk_test_…).';
+  // Ξεκινά σωστά αλλά είναι κομμένο (ή αντιγράφηκε με «…» από την οθόνη του Stripe).
+  if (/^sk_test_/.test(key) && !/^sk_test_[A-Za-z0-9]{10,}$/.test(key)) return 'Το κλειδί φαίνεται ελλιπές — αντιγράψτε ολόκληρο το Secret key από το Stripe.';
   if (!/^sk_test_[A-Za-z0-9]{10,}$/.test(key)) return 'Το κλειδί πρέπει να ξεκινά με sk_test_ (Stripe → Test mode → Developers → API keys → «Secret key»).';
   return null;
 }

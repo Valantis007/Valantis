@@ -93,7 +93,7 @@ module.exports = function settingsRoutes({ envPath = null, onRestart = null } = 
   router.post('/mail/test', refuseInProduction, async (req, res) => {
     const cur = settings.state(file()).current;
     const parsed = settings.parseMail(req.body, cur);
-    const errors = Object.values(parsed.errors);
+    const errors = parsed.off ? ['Επιλέξατε «Χωρίς αποστολή email»: δεν υπάρχει σύνδεση για δοκιμή. Πατήστε «Αποθήκευση».'] : Object.values(parsed.errors);
     if (errors.length) {
       const result = { ok: false, title: 'Δοκιμή σύνδεσης email', lines: errors };
       if (wantsJson(req)) return res.json(result);

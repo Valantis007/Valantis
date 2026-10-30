@@ -260,7 +260,7 @@ test('email «Η κράτησή σας δεν έχει ολοκληρωθεί»:
   assert.equal(mail.to, 'giorgos@example.com');
   const b = bookingsLib.getById(db, booking.id);
   assert.ok(b.payment_reminder_sent_at);
-  const holdTime = format.msTime(b.hold_expires_at, config.rules.timezone);
+  const holdTime = format.msTimeOrDateTime(b.hold_expires_at, config.rules.timezone);
   assert.ok(mail.html.includes(`έως τις <strong>${holdTime}</strong> (ώρα Ελλάδας)`), 'η ώρα λήξης της δέσμευσης');
   assert.match(mail.html, /«Πληρωμή [^»]+»<\/strong>: πληρώνετε τώρα online με κάρτα/);
   assert.match(mail.html, /«Πληρωμή κατά την παραλαβή»<\/strong>: η κράτησή σας επιβεβαιώνεται αμέσως/);

@@ -1,7 +1,8 @@
 <%# «Η κράτησή σας δεν έχει ολοκληρωθεί»: μία φορά, λίγα λεπτά μετά από κράτηση που περιμένει ακόμη
     πληρωμή με κάρτα (src/lib/payment-rescue.js → sendPaymentReminders). Στη γλώσσα της κράτησης. %>
 <%- include('_top') %>
-<% const holdTime = format.msTime(booking.hold_expires_at, config.rules.timezone);
+<%# Λήξη μετά τα μεσάνυχτα (άλλη ημέρα): και η ημερομηνία, π.χ. «00:20, 31/10/2026». %>
+<% const holdTime = format.msTimeOrDateTime(booking.hold_expires_at, config.rules.timezone, locals.nowMs);
    const amount = format.money(booking.total_cents); %>
 <p><%= t('Αγαπητέ/ή {name},', { name: booking.first_name }) %></p>
 <p><%- th('Η κράτησή σας <strong>{ref}</strong> δεν έχει ολοκληρωθεί: δεν έχουμε λάβει ακόμη την πληρωμή <strong>{amount}</strong>.', { ref: booking.reference, amount }) %></p>

@@ -17,8 +17,11 @@
   <h1>Ρυθμίσεις δοκιμών</h1>
   <p class="muted">Εδώ ρυθμίζετε την αποστολή email, τις δοκιμαστικές πληρωμές με κάρτα και το WhatsApp στον υπολογιστή σας, χωρίς να ανοίξετε το αρχείο <code>.env</code>. Οι ρυθμίσεις γράφονται στο <code class="break"><%= envPath %></code> και ισχύουν μετά την «Επανεκκίνηση».</p>
 
-  <% if (restarted && !st.pending.length) { %>
+  <% if (restarted && !st.pending.length && !st.overridden.length) { %>
     <div class="alert alert-success" role="status">Η ιστοσελίδα ξεκίνησε ξανά: οι αποθηκευμένες ρυθμίσεις ισχύουν.</div>
+  <% } else if (restarted && !st.pending.length) { %>
+    <%# Μεταβλητή συστήματος του υπολογιστή υπερισχύει του .env: η αποθηκευμένη τιμή ΔΕΝ ισχύει. %>
+    <div class="alert alert-error" role="alert">Η ιστοσελίδα ξεκίνησε ξανά, αλλά <%= st.overridden.length > 1 ? 'οι ρυθμίσεις' : 'η ρύθμιση' %> <% st.overridden.forEach(function (k, i) { %><%= i ? ', ' : '' %><code><%= k %></code><% }) %> δεν <%= st.overridden.length > 1 ? 'ισχύουν' : 'ισχύει' %> όπως <%= st.overridden.length > 1 ? 'τις' : 'την' %> αποθηκεύσατε: <%= st.overridden.length > 1 ? 'έχουν' : 'έχει' %> οριστεί στις μεταβλητές συστήματος του υπολογιστή, που υπερισχύουν του αρχείου <code>.env</code>. Αφαιρέστε <%= st.overridden.length > 1 ? 'τες' : 'την' %> από τις μεταβλητές συστήματος (Windows: «Επεξεργασία μεταβλητών περιβάλλοντος συστήματος») και ξεκινήστε ξανά την ιστοσελίδα.</div>
   <% } else if (restarted) { %>
     <div class="alert alert-error" role="alert">Η ιστοσελίδα ξεκίνησε ξανά, αλλά οι αποθηκευμένες αλλαγές δεν ισχύουν ακόμη. Βεβαιωθείτε ότι την ξεκινάτε με διπλό κλικ στο <code>start-windows.bat</code> (Mac: <code>start-mac.command</code>) από τον φάκελό της.</div>
   <% } %>
@@ -106,6 +109,10 @@
           <span class="hint">Πού έρχονται οι νέες κρατήσεις, τα μηνύματα πελατών κ.λπ. Για περισσότερες διευθύνσεις, χωρίστε τες με κόμμα. Κενό = <%= company.email ? `στο email της επιχείρησης (${company.email})` : 'το γραφείο δεν λαμβάνει ειδοποιήσεις' %>.</span><%- err(me, 'admin_notify') %></div>
       </div>
 
+      <% if (cur.SMTP_HOST || st.running.SMTP_HOST) { %>
+        <label class="check small"><input type="checkbox" name="mail_off" value="1"><span>Χωρίς αποστολή email (αφαίρεση ρυθμίσεων)</span></label>
+        <span class="hint">Σβήνει τον server, το όνομα χρήστη και τον κωδικό: μετά την «Επανεκκίνηση» τα emails δεν στέλνονται και φαίνονται μόνο στον «Έλεγχο συστήματος».</span>
+      <% } %>
       <div data-test-result aria-live="polite"><%- result(mailResult) %><% if (retypeSecret) { %><p class="small muted">Για ασφάλεια ο κωδικός δεν εμφανίζεται ξανά: γράψτε τον ξανά πριν πατήσετε «Αποθήκευση».</p><% } %></div>
       <div class="form-actions">
         <button class="btn" type="submit" formaction="/admin/settings/mail/test" data-settings-test data-pending-text="Γίνεται δοκιμή σύνδεσης…" data-ok-text="εντάξει" data-bad-text="δεν πέτυχε" data-fail-text="Η δοκιμή δεν ολοκληρώθηκε. Ανανεώστε τη σελίδα και δοκιμάστε ξανά.">Δοκιμή σύνδεσης</button>

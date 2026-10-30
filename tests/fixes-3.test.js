@@ -1,17 +1,25 @@
 'use strict';
 
 // Διορθώσεις μετά τον τρίτο έλεγχο: σύνολο που άλλαξε πριν την υποβολή, WhatsApp μόνο σε τηλέφωνο με
-// βέβαιη χώρα, χρέωση χιλιομέτρων πέραν του ορίου, κωδικός κράτησης υποχρεωτικός στο αίτημα αλλαγής.
+// βέβαιη χώρα, χρέωση χιλιομέτρων πέραν του ορίου, κωδικός κράτησης υποχρεωτικός στο αίτημα αλλαγής,
+// ρυθμίσεις δοκιμών, διάσωση πληρωμών.
 
 const h = require('./helpers');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const config = require('../src/config');
 const format = require('../src/lib/format');
 const bookingsLib = require('../src/lib/bookings');
+const payments = require('../src/lib/payments');
+const rescue = require('../src/lib/payment-rescue');
+const settings = require('../src/lib/settings');
 const { customerDigits } = require('../src/lib/phone');
+const { openDb } = require('../src/db');
+const { seedIfEmpty } = require('../src/db/seed-data');
+const { createApp } = require('../src/app');
 
 async function adminAgent(db, app) {
   const admin = await h.createUser(db, { email: 'admin@example.com', role: 'admin' });
@@ -194,4 +202,155 @@ test('αίτημα αλλαγής: ο κωδικός κράτησης χωρίς
   // Με JavaScript η ετικέτα και το «υποχρεωτικό» αλλάζουν μαζί με το είδος.
   const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'app.js'), 'utf8');
   assert.match(js, /\[data-kind-except\][\s\S]*\[data-required-for\][\s\S]*el\.required = /);
+});
+
+// ---------------------------------------------------------------------------
+// L3, L4, L5: Ρυθμίσεις δοκιμών
+// ---------------------------------------------------------------------------
+
+function settingsSetup(t, envText) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rental-fix3-'));
+  const envPath = path.join(dir, '.env');
+  fs.writeFileSync(envPath, envText);
+  const db = openDb(':memory:');
+  seedIfEmpty(db);
+  const app = createApp({ db, uploadDir: path.join(dir, 'uploads'), settingsEnvPath: envPath, onRestart: () => {} });
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return { db, app, envPath, read: () => fs.readFileSync(envPath, 'utf8') };
+}
+
+test('ρυθμίσεις: κομμένο κλειδί sk_test_, ρύθμιση που υπερισχύει από το σύστημα, «Χωρίς αποστολή email»', async (t) => {
+  assert.equal(settings.stripeKeyProblem('sk_test_51Ab'), 'Το κλειδί φαίνεται ελλιπές — αντιγράψτε ολόκληρο το Secret key από το Stripe.');
+  assert.equal(settings.stripeKeyProblem('sk_test_51AbCdEf…'), 'Το κλειδί φαίνεται ελλιπές — αντιγράψτε ολόκληρο το Secret key από το Stripe.');
+  assert.match(settings.stripeKeyProblem('xk_51AbCdEfGhIjKl'), /πρέπει να ξεκινά με sk_test_/);
+  assert.equal(settings.stripeKeyProblem('sk_test_51AbCdEfGhIjKlMnOpQrStUv9876'), null);
+
+  // L5: «Χωρίς αποστολή email» σβήνει server, χρήστη και κωδικό.
+  const { db, app, read } = settingsSetup(t, 'SMTP_HOST=smtp.gmail.com\nSMTP_PORT=465\nSMTP_SECURE=true\nSMTP_USER=a@gmail.com\nSMTP_PASS=abcdefghijklmnop\nMAIL_FROM=a@gmail.com\n');
+  const aa = await adminAgent(db, app);
+  const page = await aa.get('/admin/settings');
+  assert.match(page.text, /name="mail_off" value="1"><span>Χωρίς αποστολή email \(αφαίρεση ρυθμίσεων\)/);
+  const test1 = await h.post(aa, '/admin/settings/mail/test', { mail_off: '1', preset: 'gmail' }, '/admin/settings');
+  assert.equal(test1.status, 400);
+  const saved = await h.post(aa, '/admin/settings/mail', { mail_off: '1', preset: 'gmail' }, '/admin/settings');
+  assert.equal(saved.status, 303);
+  const text = read();
+  assert.match(text, /^SMTP_HOST=$/m);
+  assert.match(text, /^SMTP_USER=$/m);
+  assert.match(text, /^SMTP_PASS=$/m);
+  assert.match(text, /^MAIL_FROM=a@gmail\.com$/m, 'ο αποστολέας μένει');
+
+  // L4: μεταβλητή συστήματος υπερισχύει του .env → όχι πράσινο «ισχύουν».
+  const hadKey = config.systemEnvKeys.has('SMTP_HOST');
+  const before = process.env.SMTP_HOST;
+  config.systemEnvKeys.add('SMTP_HOST');
+  t.after(() => {
+    if (!hadKey) config.systemEnvKeys.delete('SMTP_HOST');
+  });
+  const st = settings.state(path.join(os.tmpdir(), 'nonexistent-fix3.env'));
+  assert.deepEqual(st.overridden, []);
+  const sys = settingsSetup(t, `SMTP_HOST=smtp.other.example\n`);
+  const sa = await adminAgent(sys.db, sys.app);
+  const after = await sa.get('/admin/settings?restarted=1');
+  if (settings.state(sys.envPath).overridden.includes('SMTP_HOST')) {
+    assert.doesNotMatch(after.text, /οι αποθηκευμένες ρυθμίσεις ισχύουν/);
+    assert.match(after.text, /Η ιστοσελίδα ξεκίνησε ξανά, αλλά η ρύθμιση <code>SMTP_HOST<\/code> δεν ισχύει όπως την αποθηκεύσατε/);
+  } else {
+    assert.fail(`αναμενόταν υπερισχύουσα ρύθμιση (SMTP_HOST=${before})`);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// L7, L8, L9: διάσωση πληρωμών
+// ---------------------------------------------------------------------------
+
+async function cardBooking(app, db, opts = {}) {
+  const agent = h.agent(app);
+  const res = await h.post(agent, '/booking', { ...h.searchParams(opts), ...h.driver({ payment_method: 'card' }) });
+  assert.equal(res.status, 303);
+  const b = db.prepare('SELECT id FROM bookings ORDER BY id DESC LIMIT 1').get();
+  return { agent, booking: bookingsLib.getById(db, b.id) };
+}
+
+function gate() {
+  let open;
+  const promise = new Promise((resolve) => {
+    open = resolve;
+  });
+  return { promise, open };
+}
+
+test('υπενθύμιση πληρωμής: δεν στέλνεται όσο γίνεται η αλλαγή σε «Πληρωμή κατά την παραλαβή»', async (t) => {
+  const { db, app } = h.setup();
+  const fake = h.useStripe(t);
+  const minutes = config.rules.paymentReminderMinutes;
+  config.rules.paymentReminderMinutes = 10;
+  t.after(() => {
+    config.rules.paymentReminderMinutes = minutes;
+  });
+  const { booking } = await cardBooking(app, db);
+  db.prepare(`UPDATE bookings SET created_at = datetime('now', '-15 minutes') WHERE id = ?`).run(booking.id);
+
+  // Ο πάροχος αργεί να κλείσει τη σελίδα πληρωμής: η αλλαγή είναι σε εξέλιξη.
+  const slow = gate();
+  const expire = fake.client.checkout.sessions.expire;
+  fake.client.checkout.sessions.expire = async (id) => {
+    await slow.promise;
+    return expire(id);
+  };
+  const switching = rescue.switchToPayAtPickup(db, booking.id);
+  assert.equal(await rescue.sendPaymentReminders(db), 0, 'όχι υπενθύμιση κατά την αλλαγή');
+  slow.open();
+  assert.equal((await switching).result, 'confirmed');
+  assert.equal(await rescue.sendPaymentReminders(db), 0);
+  await h.mailer.flush();
+  assert.equal(h.mailer.outbox.filter((m) => /δεν έχει ολοκληρωθεί/.test(m.subject)).length, 0);
+  assert.equal(bookingsLib.getById(db, booking.id).payment_reminder_sent_at, null);
+});
+
+test('«Πληρωμή» και «Πληρωμή κατά την παραλαβή» σχεδόν μαζί: η νέα σελίδα πληρωμής κλείνει, ο πελάτης δεν οδηγείται σε αυτήν', async (t) => {
+  const { db, app } = h.setup();
+  const fake = h.useStripe(t);
+  const { booking } = await cardBooking(app, db);
+  // Η πρώτη σελίδα έκλεισε (π.χ. ο πελάτης ακύρωσε): το «Πληρωμή» δημιουργεί νέα.
+  await fake.client.checkout.sessions.expire(booking.checkout_id);
+
+  const slow = gate();
+  const create = fake.client.checkout.sessions.create;
+  let created = null;
+  let reached;
+  const reachedCreate = new Promise((resolve) => {
+    reached = resolve;
+  });
+  fake.client.checkout.sessions.create = async (params) => {
+    reached();
+    await slow.promise;
+    created = await create(params);
+    return created;
+  };
+  const paying = payments.startRentalPayment(db, booking.id);
+  await reachedCreate;
+  // Στο μεταξύ ο πελάτης πάτησε «Πληρωμή κατά την παραλαβή» σε άλλη καρτέλα.
+  fake.client.checkout.sessions.create = create;
+  assert.equal((await rescue.switchToPayAtPickup(db, booking.id)).result, 'confirmed');
+  slow.open();
+  await assert.rejects(paying, (err) => err instanceof bookingsLib.BookingError && err.code === 'not_payable');
+  assert.equal((await fake.client.checkout.sessions.retrieve(created.id)).status, 'expired', 'η νέα σελίδα έκλεισε στον πάροχο');
+  const b = bookingsLib.getById(db, booking.id);
+  assert.equal(b.status, 'confirmed');
+  assert.equal(b.payment_method, 'pay_at_pickup');
+  assert.notEqual(b.checkout_id, created.id);
+});
+
+test('υπενθύμιση πληρωμής: η λήξη της δέσμευσης με ημερομηνία όταν είναι άλλη ημέρα', async () => {
+  const tz = 'Europe/Athens';
+  const now = Date.parse('2026-10-30T21:50:00Z'); // 23:50 ώρα Ελλάδας
+  assert.equal(format.msTimeOrDateTime(now + 5 * 60000, tz, 'el-GR', now), '23:55');
+  assert.equal(format.msTimeOrDateTime(now + 30 * 60000, tz, 'el-GR', now), '00:20, 31/10/2026');
+  const { db, app } = h.setup();
+  const mailer = require('../src/lib/mailer');
+  const res = await h.post(h.agent(app), '/en/booking', { ...h.searchParams(), ...h.driver({ license_country: 'UK' }) }, '/en/contact');
+  const booking = { ...bookingsLib.getByReference(db, h.bookingRef(res)), hold_expires_at: now + 30 * 60000 };
+  const html = await mailer.render('payment-reminder', { booking, extras: [], nowMs: now }, 'en');
+  assert.match(html, /until <strong>00:20, 31\/10\/2026<\/strong> \(Greek time\)/);
 });

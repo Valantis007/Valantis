@@ -159,6 +159,15 @@ function msTime(ms, timezone = 'Europe/Athens', intl = 'el-GR') {
   return new Date(ms).toLocaleTimeString(intl, { timeZone: timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 }
 
+// Ώρα μιας χρονοσφραγίδας και, αν είναι άλλη ημέρα από σήμερα (τοπικά), και η ημερομηνία:
+// «14:35» ή «00:20, 31/10/2026» (π.χ. λήξη δέσμευσης μετά τα μεσάνυχτα).
+function msTimeOrDateTime(ms, timezone = 'Europe/Athens', intl = 'el-GR', nowMs = Date.now()) {
+  if (!ms) return '';
+  const day = (value) => new Date(value).toLocaleDateString('en-CA', { timeZone: timezone });
+  const time = msTime(ms, timezone, intl);
+  return day(ms) === day(nowMs) ? time : `${time}, ${date(day(ms))}`;
+}
+
 function label(group, key) {
   return (labels[group] && labels[group][key]) || key;
 }
@@ -186,6 +195,7 @@ function forLocale(locale = 'el') {
     utcTimestamp: (value, timezone) => utcTimestamp(value, timezone, intl),
     msDateTime: (ms, timezone) => msDateTime(ms, timezone, intl),
     msTime: (ms, timezone) => msTime(ms, timezone, intl),
+    msTimeOrDateTime: (ms, timezone, nowMs) => msTimeOrDateTime(ms, timezone, intl, nowMs),
     label: (group, key) => i18n.t(locale, label(group, key)),
     // Χιλιόμετρα αυτοκινήτου ή κράτησης: «Απεριόριστα χιλιόμετρα» / «Όριο: 200 χλμ. ανά ημέρα».
     mileage: (row) => mileage.label(row, (v, p) => i18n.t(locale, v, p), intl),
@@ -199,4 +209,4 @@ function forLocale(locale = 'el') {
   return localized[locale];
 }
 
-module.exports = { money, centsToInput, parseMoneyToCents, date, dateTime, utcTimestamp, msDateTime, msTime, labels, label, forLocale };
+module.exports = { money, centsToInput, parseMoneyToCents, date, dateTime, utcTimestamp, msDateTime, msTime, msTimeOrDateTime, labels, label, forLocale };
