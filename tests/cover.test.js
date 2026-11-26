@@ -157,19 +157,25 @@ test('σελίδα αυτοκινήτου: γραμμή FDW κάτω από τη
   assert.match(b1, /<a class="btn btn-primary" href="#availability" data-bar-scroll>Έλεγχος διαθεσιμότητας<\/a>/);
   assert.match(plain.text, /<aside class="card pad sticky" id="availability"/);
 
-  // Με ημερομηνίες: σύνολο και «Συνέχεια στην κράτηση».
-  const search = h.searchParams();
+  // Με ημερομηνίες εκτός εποχικών τιμών (το test δεν πρέπει να εξαρτάται από το πότε τρέχει).
+  let from = 30;
+  const seasonal = (n) => db.prepare('SELECT 1 FROM seasons').all().length && ((d) => {
+    const md = d.slice(5);
+    return db.prepare('SELECT start_md, end_md FROM seasons').all().some((s) => (s.start_md <= s.end_md ? md >= s.start_md && md <= s.end_md : md >= s.start_md || md <= s.end_md));
+  })(h.daysFromNow(n));
+  while ([0, 1, 2, 3].some((i) => seasonal(from + i))) from += 1;
+  const search = h.searchParams({ from });
   delete search.car_id;
   const quoted = await h.request(app).get(`/cars/1?${new URLSearchParams(search)}`);
   const b2 = bar(quoted.text);
   assert.match(b2, /<strong>75,00\s€<\/strong> για 3 ημέρες/);
   assert.match(b2, /href="\/booking\/new\?car_id=1&pickup_location=1&amp;[^"]+">Συνέχεια στην κράτηση<\/a>/);
-  const oneDay = h.searchParams({ days: 1 });
+  const oneDay = h.searchParams({ from, days: 1 });
   delete oneDay.car_id;
   assert.match(bar((await h.request(app).get(`/cars/1?${new URLSearchParams(oneDay)}`)).text), /<strong>25,00\s€<\/strong> για 1 ημέρα/);
 
   // Μη διαθέσιμο: πάλι «Έλεγχος διαθεσιμότητας» (εκεί είναι το μήνυμα).
-  const params = h.searchParams();
+  const params = h.searchParams({ from });
   await h.post(h.agent(app), '/booking', { ...params, ...h.driver() }, `/booking/new?${new URLSearchParams(params)}`);
   const taken = await h.request(app).get(`/cars/1?${new URLSearchParams(search)}`);
   assert.match(taken.text, /δεν είναι διαθέσιμο/);
